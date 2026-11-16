@@ -1200,7 +1200,7 @@ void main() {
   });
 
   group('OSD lock', () {
-    final unlockPill = find.text('Long press to unlock');
+    final unlockPill = find.text('Tap to unlock');
 
     setUp(
       () => GetIt.instance<UserPreferences>().set(
@@ -1224,9 +1224,7 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     });
 
-    testWidgets('the lock button locks and one long press unlocks', (
-      tester,
-    ) async {
+    testWidgets('the lock button locks and one tap unlocks', (tester) async {
       await playWithHideDelay(tester, 1000);
 
       await tester.tap(find.byIcon(Icons.lock_outline));
@@ -1234,12 +1232,14 @@ void main() {
       expect(find.byType(Slider), findsNothing);
       expect(unlockPill, findsOneWidget);
 
+      // Fork: the pill fades in with the controls, so reveal it with a tap,
+      // then a second tap on the pill unlocks.
       await tester.tapAt(const Offset(400, 300));
-      await tester.pump(const Duration(seconds: 3));
+      await tester.pump();
       expect(find.byType(Slider), findsNothing, reason: 'a tap stays blocked');
       expect(unlockPill, findsOneWidget);
 
-      await tester.longPress(unlockPill);
+      await tester.tap(unlockPill);
       await tester.pump();
       expect(find.byType(Slider), findsOneWidget);
       expect(unlockPill, findsNothing);
@@ -1357,7 +1357,7 @@ void main() {
       await tester.tap(find.byIcon(Icons.lock_outline));
       await tester.pump(const Duration(milliseconds: 500));
 
-      final prompt = tester.getRect(find.text('Long press to unlock'));
+      final prompt = tester.getRect(find.text('Tap to unlock'));
       final screen = tester.getRect(find.byType(VideoPlayerScreen));
       expect(prompt.top, lessThan(screen.height / 4));
       if (direction == TextDirection.ltr) {

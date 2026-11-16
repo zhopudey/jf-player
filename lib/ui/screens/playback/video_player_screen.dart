@@ -5343,8 +5343,8 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
                   size: 30 * _osdButtonScale,
                 ),
               ),
-            if (PlatformDetection.useMobileUi &&
-                _prefs.get(UserPreferences.osdLockEnabled))
+            // Fork: the lock button is always offered on mobile.
+            if (PlatformDetection.useMobileUi)
               IconButton(
                 onPressed: () {
                   _hideTimer?.cancel();
@@ -7204,6 +7204,14 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
         )) {
       return;
     }
+    // Fork: Android's back gesture owns the side edges, so a swipe that starts
+    // there must not seek.
+    final dx = details.localPosition.dx;
+    final width = MediaQuery.sizeOf(context).width;
+    const edge = 28.0;
+    if (dx < edge || dx > width - edge) {
+      return;
+    }
     _suppressSeekPrompts(duration: _seekDragPromptSuppressionDuration);
     final from = _scrubBasePosition;
     _swipeSeekFrom = from;
@@ -7480,45 +7488,55 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
                 top: AppSpacing.spaceSm,
                 end: AppSpacing.spaceLg,
               ),
-              child: GestureDetector(
-                onLongPress: () {
-                  setState(() {
-                    _isOsdLocked = false;
-                    _controlsVisible = true;
-                  });
-                  _scheduleHide();
-                },
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.spaceLg,
-                    vertical: AppSpacing.spaceMd,
-                  ),
-                  decoration: BoxDecoration(
-                    color: Colors.black.withValues(alpha: 0.72),
-                    borderRadius: AppRadius.circular(20),
-                    border: Border.fromBorderSide(
-                      ThemeRegistry.active.borders.cardBorder.copyWith(
-                        color: Colors.white.withValues(alpha: 0.18),
+              child: AnimatedOpacity(
+                opacity: _controlsVisible ? 1.0 : 0.0,
+                duration: const Duration(milliseconds: 200),
+                child: IgnorePointer(
+                  ignoring: !_controlsVisible,
+                  child: GestureDetector(
+                    // Fork: tap the lock to unlock. The pill fades in with the
+                    // controls (spec §5), so a hidden pill can't be tapped.
+                    onTap: () {
+                      setState(() {
+                        _isOsdLocked = false;
+                        _controlsVisible = true;
+                      });
+                      _scheduleHide();
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.spaceLg,
+                        vertical: AppSpacing.spaceMd,
                       ),
-                    ),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const AdaptiveIcon(
-                        Icons.lock,
-                        color: Colors.white70,
-                        size: 18,
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        AppLocalizations.of(context).longPressToUnlock,
-                        style: const TextStyle(
-                          color: Colors.white70,
-                          fontSize: 13,
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: 0.72),
+                        borderRadius: AppRadius.circular(20),
+                        border: Border.fromBorderSide(
+                          ThemeRegistry.active.borders.cardBorder.copyWith(
+                            color: Colors.white.withValues(alpha: 0.18),
+                          ),
                         ),
                       ),
-                    ],
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const AdaptiveIcon(
+                            Icons.lock,
+                            color: Colors.white70,
+                            size: 18,
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            // Fork: unlock is a tap now (en only; no l10n key).
+                            'Tap to unlock',
+                            style: const TextStyle(
+                              color: Colors.white70,
+                              fontSize: 13,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
                 ),
               ),
