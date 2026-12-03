@@ -8,6 +8,8 @@ update or reinstall never wipes downloads.
 around 2.2.0 and was 4,281 commits behind. Upstream now has local-first playback, a free-space
 check, server-reachability retry and Smart downloads. Sections 2, 4 and 5 below are re-judged against
 upstream in section 6. Branch `upstream-3.1` replaces `main` once 6.5 passes.
+**2026-12-03: `upstream-3.1` is rebased onto upstream `main` (`9fc329d57`), not tag 3.1.0.** The
+useful fixes landed after 3.1.1; see the status block in section 6.
 
 Each item states what **done** means: an observable fact, not "the code was written".
 New discoveries go into this list (or are named as a blocker on an item). They never go
@@ -100,9 +102,13 @@ Do not merge 4,281 commits into the old fork.
       of 5.1), offline progress sync on reopen, the download concurrency queue, Smart downloads (keep
       the next N episodes, delete watched), and "Play from Server". Our mpv buffer bump is dropped:
       upstream deliberately keeps the mpv default on phones (a bigger cache risks the OS killing the app).
-- [ ] **6.1 Port swipe-to-seek + lock-button rework** (ours: `7f03b2a9`, spec §5–6) onto upstream's
-      rebuilt player. Done = horizontal swipe seeks with a time preview on the tab, and vertical
-      swipes still do brightness/volume.
+- [ ] **6.1 Swipe-to-seek + lock-button rework** (ours: `7f03b2a9`, spec §5–6). Upstream now ships
+      swipe-to-seek itself (`106e36fd8`: phones/tablets, controls hidden, `playerSwipeSeek` setting,
+      tests) and no longer auto-locks when the controls hide (`8f500b709`), so the port shrinks to:
+      our lock button (always offered on mobile, tap to unlock) with the unlock pill fading in with
+      the controls, and a 28 px side-edge guard so Android's back gesture never seeks. Done =
+      horizontal swipe seeks with a time preview on the tab, vertical swipes still do
+      brightness/volume, and lock/unlock is one tap each way.
 - [ ] **6.2 Port the per-episode download picker** (ours: `667baee9`, `d57ce8f4`). Upstream only asks
       "all or unwatched". Done = Season/Series → Download opens the episode picker; downloaded
       episodes are badged.
@@ -117,6 +123,19 @@ Do not merge 4,281 commits into the old fork.
   passes. Released as `v3.1.0-30000163`. Nothing is ticked until it passes on the device.
   Build box toolchain for upstream: Flutter **3.47.2**, JDK **Temurin 17** (`~/jdk-17`, set with
   `flutter config --jdk-dir`; JDK 21 breaks `file_picker`), and Gradle forced onto IPv4.
+- **Status 2026-12-03:** `upstream-3.1` rebased from tag 3.1.0 onto upstream `main` `9fc329d57`
+  (2026-12-03) and pushed (`45e304ff`). One conflicting file, the player; our duplicate swipe-seek
+  code is dropped in favour of upstream's. 6.2/6.3 are unaffected (upstream still only offers
+  all/unwatched, and `storageHeadroomBytes()` still exists). Freed by the newer base:
+  download-engine fixes (`387a9c5a4`, `25e0210f9`), the offline-catalog freeze (`cd3570c99`), fast
+  offline start (`e2f6be7fc`), LAN-server ping before going offline (`c9bbbb626`), Media3 dead
+  connections failing in 20 s (`79e6b2dc0`), one merged phone/TV APK (`8efeff436`), a buffer-ahead
+  setting (`e8fda9532`), Android TV Dolby Vision fixes, and faster playback start (`82ede7414`,
+  `2bebc1ddf`, `9fc329d57`). Upstream now sets `allowBackup="false"`, so Android cloud backup can no
+  longer help keep downloads across a reinstall — only the public-folder/fast-copy route can.
+  `flutter analyze` reports no errors (the longstanding info lints only) and the player tests for
+  swipe-seek and lock pass on flutterdev. Next: 6.5 on the tab, with a build number above
+  30000171.
 - [ ] **6.5 Build, release and install on the tab** with the same signing key and package
       (`org.moonfin.androidtv.beta`, build number > 30000140). Done = it updates in place, downloads intact.
 - [ ] **6.6 Re-judge sections 4–5 against Smart downloads.** Done = each item in 4–5 is marked
