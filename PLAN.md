@@ -134,8 +134,9 @@ Do not merge 4,281 commits into the old fork.
   `2bebc1ddf`, `9fc329d57`). Upstream now sets `allowBackup="false"`, so Android cloud backup can no
   longer help keep downloads across a reinstall — only the public-folder/fast-copy route can.
   `flutter analyze` reports no errors (the longstanding info lints only) and the player tests for
-  swipe-seek and lock pass on flutterdev. Next: 6.5 on the tab, with a build number above
-  30000171.
+  swipe-seek and lock pass on flutterdev. Built and released as `v3.1.1-30000172` (arm64 APK, same
+  signing cert, `versionCode` 30000172, no Mark scene); 6.5 stays open until that installs on the
+  tab and keeps its downloads.
 - [ ] **6.5 Build, release and install on the tab** with the same signing key and package
       (`org.moonfin.androidtv.beta`, build number > 30000140). Done = it updates in place, downloads intact.
 - [ ] **6.6 Re-judge sections 4–5 against Smart downloads.** Done = each item in 4–5 is marked
