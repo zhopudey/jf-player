@@ -1,7 +1,7 @@
 # jf-player — PLAN (living; tick items as they land)
 
-**End goal:** downloads stay in step between Rohan's phone (Oppo Find X8 Pro, 512 GB) and tab
-(OnePlus Pad 2, 256 GB). Updates install without Developer options or a PC, and an
+**End goal:** titles picked in Cinephage land on Rohan's phone (Oppo Find X8 Pro, 512 GB) and tab
+(OnePlus Pad 2, 256 GB), even when they are locked, and play in Moonfin with progress synced (section 11). Updates install without Developer options or a PC, and an
 update or reinstall never wipes downloads.
 
 **⚠️ 2026-11-16: the fork is moving onto upstream Moonfin 3.1.0 (section 6).** The fork split off
@@ -75,24 +75,9 @@ and progress push/pull (`SyncService`). Verified by 0.5.
       app finds media already in the download folder and lists it as downloaded, without
       fetching it again. Blocked by 3.1.
 
-## 4. Sync downloads between phone and tab
-⚠️ 2026-12-05: may be replaced by section 11 (push via Cinephage + Syncthing). Pending 11.D1.
-Design: a Jellyfin **playlist** ("Offline") is the shared list. Each device downloads whatever
-is on it and missing locally, **from the server**, never device-to-device. Items can be added
-from either device or from Jellyfin web.
-- [x] **4.1 Decisions (Rohan, 2026-11-16):** (a) deletes are **not** mirrored; sync only adds.
-      (b+c) when a season won't fit, the app says so ("Space low for full season") and the user
-      **selects which episodes** to download. No automatic rule.
-- [ ] **4.2 Sync on app open.** Done = add an item on the phone, open the app on the tab, and the
-      item downloads there. If it won't fit (2.2), the app asks with the episode picker (4.5) instead of
-      silently skipping.
-- [ ] **4.5 Episode picker when space is low.** Done = queueing a season that exceeds free space
-      shows "Space low for full season — select episodes", with a running total vs free space,
-      and only the ticked episodes are queued. Used by manual downloads and by sync. Needs 2.1.
-- [ ] **4.3 Per-device quality.** Done = each device can pick original or a transcode for synced items.
-- [ ] **4.4 Background sync (optional).** Done = sync runs on Wi-Fi + charging without opening
-      the app. A sleeping tab in Doze still won't react instantly; the ntfy wake idea
-      ("push to sleeping tab") stays on the wishlist.
+## 4. Sync downloads between phone and tab — REPLACED by section 11 (Rohan, 2026-12-05)
+The Jellyfin-playlist design (each device downloads from the server when the app opens) was dropped. Its episode
+picker carries over into 11.6. Per-device quality (old 4.3) is dropped: pushed files are the library originals.
 
 ## 6. Move onto upstream 3.1.0 (decided 2026-11-16)
 Approach: start from upstream tag `3.1.0` (branch `upstream-3.1`) and port only what upstream lacks.
@@ -370,13 +355,12 @@ Android first. Do not disturb the swipe-seek / quality-pill work (`SPEC_swipe_se
 **Goal (Rohan, 2026-12-05):** from any device, pick titles already in the library, in Cinephage, and send them to the
 phone or tab. They arrive over home Wi-Fi even with the screen locked and Moonfin closed. Each device's free space is
 checked before a send is accepted. **Split:** Syncthing moves the files. Cinephage is the UI (the **cinephage session
-builds it** from the spec in 11.6). Moonfin only plays the files and syncs progress. ⚠️ Overlaps section 4 (see 11.D1).
+builds it** from the spec in 11.6). Moonfin only plays the files and syncs progress. Replaces section 4.
 
-**Decisions for Rohan**
-- [ ] **11.D1 Does this replace section 4?** Section 4 has a Jellyfin playlist, and each device downloads from the server when the app opens.
-- [ ] **11.D2 What takes a title off a device?** (a) Only unticking it in Cinephage, or (b) also auto-remove N days after
-      Jellyfin marks it played. Note: 4.1(a) said "deletes are not mirrored", but under push, unticking *is* a delete on the device.
-- [ ] **11.D3 Free-space source:** is the Home Assistant companion app on the phone and tab? (see 11.4)
+**Decisions (Rohan, 2026-12-05)**
+- [x] **11.D1** Section 4 is replaced by this section.
+- [x] **11.D2** Titles come off a device **only through the Cinephage UI** (Remove on the Devices page). Nothing is auto-removed.
+- [x] **11.D3** Free space comes from the **HA companion app** storage sensor. Rohan installs it on the phone and tab.
 
 **Calls made (change if wrong)**
 - Files go in as **hardlinks** in `/mnt/user/data/push/<device>/`, in the same share as the library, so they take 0 extra NAS space.
@@ -386,6 +370,7 @@ builds it** from the spec in 11.6). Moonfin only plays the files and syncs progr
 - Moonfin reads the folder with "All files access" (`MANAGE_EXTERNAL_STORAGE`). That's fine for a sideloaded APK, and it
   gives plain paths, including `.srt`.
 - Pushed titles are managed in Cinephage only. Moonfin shows them as downloaded but hides Delete and says "Remove in Cinephage".
+- Removing a title = Cinephage unlinks it from `push/<device>/`, and Syncthing deletes it on the device. The library copy is untouched.
 - Reserve is 10 GB per device, editable in Cinephage.
 
 **Steps**
@@ -401,10 +386,10 @@ builds it** from the spec in 11.6). Moonfin only plays the files and syncs progr
       succeeds, and `stat` shows link count 2.
 - [ ] **11.3 Device-side hard stop.** Set `minDiskFree` = the reserve (10 GB) on each device's folder. Done = in a test
       with free space below the reserve, Syncthing pauses the folder with "insufficient space" instead of filling the disk.
-- [ ] **11.4 Free-space reading per device, fresh while locked.** (a) HA companion app storage sensor: no code, updates
-      about every 15 min in the background, and Cinephage reads it from the HA API. (b) Moonfin writes free bytes into a small
-      send-only "status" folder, but that is only fresh while Moonfin runs. Recommend (a). Done = Cinephage shows "Tab: 87 GB
-      free · 9 min ago", and the number tracks the device within one refresh.
+- [ ] **11.4 Free-space reading per device, fresh while locked: HA companion app.** Rohan installs the HA app on
+      the phone and tab and turns on its storage sensor. Cinephage reads the sensors from the HA API with a
+      long-lived token (stored in `ananta-secrets.md`). Done = Cinephage shows e.g. "Tab: 87 GB free · 9 min ago", and the
+      number tracks the device within one sensor refresh while the device is locked.
 - [ ] **11.5 Moonfin adopts pushed files.** Cinephage writes `push/<device>/.jfpush.json` (`relative path → Jellyfin item
       id, size`). Moonfin scans it on start and on every Wi-Fi connect, and registers each file in the existing download
       store, so `OfflineFirstStreamResolver` and `SyncService` work unchanged. For pushed titles this replaces 3.1/3.2.
@@ -415,8 +400,7 @@ builds it** from the spec in 11.6). Moonfin only plays the files and syncs progr
         the device's free space with its age, and "fits" or "doesn't fit".
       - **Fit rule:** `free − pending − this ≥ reserve`. `pending` = Syncthing `needBytes` for that device and folder
         (`/rest/db/completion`). If it won't fit: one line, e.g. "Tab: needs 34 GB, 21 GB free after queue".
-      - A season or series that doesn't fit opens an **episode picker** with a running total against free space. This
-        carries over 4.1(b+c).
+      - A season or series that doesn't fit opens an **episode picker** with a running total against free space. 
       - Free-space reading older than 6 h: still allowed, with a warning "free space unknown since …". 11.3 is the hard stop.
       - **Devices page**, one row per device: connected / last seen (`/rest/system/connections`), free space and its
         age, total on the device, and a queue with per-item state *queued → syncing x % (rate, ETA) → on device*. Flag a
@@ -424,7 +408,9 @@ builds it** from the spec in 11.6). Moonfin only plays the files and syncs progr
       - Writes the manifest (11.5). Every error is one short line.
       Done = from the MacBook, tick a season for the tab; the Devices page shows progress while the tab is locked, and
       the season plays in Moonfin when the tab is woken.
-- [ ] **11.7 Removal per 11.D2.** Done = a removed title disappears from the device and from Moonfin's Downloads at the
-      next sync, and its watch state on Jellyfin is untouched.
-- [ ] **11.8 Hand-off.** Done = once 11.D1–D3 are answered, the cinephage session has 11.6 as a line in its own `PLAN.md`
-      pointing here.
+- [ ] **11.7 Remove from device, from the Cinephage UI.** On the Devices page, each device lists everything on it, with
+      Remove per item and multi-select (e.g. a whole season). The list shows *removing… → gone*. Done = removing a title
+      makes it disappear from the device's storage and from Moonfin's Downloads at the next sync, frees the space
+      shown on the Devices page, and leaves the library file and its Jellyfin watch state untouched.
+- [ ] **11.8 Hand-off to the cinephage session, after 11.0 passes.** Done = its `PLAN.md` has 11.6 + 11.7 as one
+      line pointing here.
