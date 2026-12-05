@@ -351,66 +351,76 @@ Android first. Do not disturb the swipe-seek / quality-pill work (`SPEC_swipe_se
       Done = with URL empty nothing is sent; with a test URL, queued marks arrive after airplane mode is turned off.
 - [ ] **10.6 End-to-end on the phone.** Done = open a film, start+end tap, airplane mode on, kill the app, reopen: marks in exported marks.json. (Needs Rohan's phone; build via flutterdev/.37.)
 
-## 11. Push titles from Cinephage to phone/tab (opened 2026-12-05)
-**Goal (Rohan, 2026-12-05):** from any device, pick titles already in the library, in Cinephage, and send them to the
-phone or tab. They arrive over home Wi-Fi even with the screen locked and Moonfin closed. Each device's free space is
-checked before a send is accepted. **Split:** Syncthing moves the files. Cinephage is the UI (the **cinephage session
-builds it** from the spec in 11.6). Moonfin only plays the files and syncs progress. Replaces section 4.
+## 11. Push titles to phone/tab: `push.rohanfk.in` (opened 2026-12-05)
+**Goal (Rohan, 2026-12-05):** from any device, pick titles already in the Jellyfin library and send them to the phone or
+tab. They arrive over home Wi-Fi even with the screen locked and Moonfin closed. Each device's free space is checked
+before a send is accepted, and titles are removed from devices from the same UI. **Split:** Syncthing moves the files.
+A **standalone web app "push"** is the UI (kept out of Cinephage so the fork stays easy to sync with upstream; an Unraid tab
+was rejected because it's admin-only and poor on a phone). Moonfin only plays the files and syncs progress. Replaces section 4.
 
 **Decisions (Rohan, 2026-12-05)**
 - [x] **11.D1** Section 4 is replaced by this section.
-- [x] **11.D2** Titles come off a device **only through the Cinephage UI** (Remove on the Devices page). Nothing is auto-removed.
+- [x] **11.D2** Titles come off a device **only through the push UI**. Nothing is auto-removed.
 - [x] **11.D3** Free space comes from the **HA companion app** storage sensor. Rohan installs it on the phone and tab.
+- [x] **11.D4** The UI is a standalone app at **`push.rohanfk.in`**, over the CF tunnel. Not in Cinephage, not an Unraid tab.
 
 **Calls made (change if wrong)**
-- Files go in as **hardlinks** in `/mnt/user/data/push/<device>/`, in the same share as the library, so they take 0 extra NAS space.
-  Cinephage already mounts `/mnt/user/data:/data`. No symlinks, because Syncthing doesn't follow them.
+- The push app reads titles from the **Jellyfin API** (item ids, file paths, sizes). It doesn't depend on Cinephage.
+- This session builds it. The code lives in this repo under `push-app/` and runs as container `push` on vaikuntha `.40`,
+  mounting `/mnt/user/data`. Exposure follows the `rewatch.rohanfk.in` pattern (see 11.9).
+- Files go in as **hardlinks** in `/mnt/user/data/push/<device>/`, in the same share as the library, so they take 0
+  extra NAS space. No symlinks, because Syncthing doesn't follow them.
 - Library-relative paths are kept (`push/tab/movies/<Film (Year)>/…`), with the external subtitle files next to the video.
 - One Syncthing folder per device: **send-only** on the NAS, **receive-only** on the device.
-- Moonfin reads the folder with "All files access" (`MANAGE_EXTERNAL_STORAGE`). That's fine for a sideloaded APK, and it
-  gives plain paths, including `.srt`.
-- Pushed titles are managed in Cinephage only. Moonfin shows them as downloaded but hides Delete and says "Remove in Cinephage".
-- Removing a title = Cinephage unlinks it from `push/<device>/`, and Syncthing deletes it on the device. The library copy is untouched.
-- Reserve is 10 GB per device, editable in Cinephage.
+- Removing a title = the push app unlinks it from `push/<device>/`, and Syncthing deletes it on the device. The library
+  copy and the Jellyfin watch state are untouched.
+- Moonfin reads the folder with "All files access" (`MANAGE_EXTERNAL_STORAGE`). That's fine for a sideloaded APK, and
+  it gives plain paths, including `.srt`.
+- Pushed titles are managed in the push app only. Moonfin shows them as downloaded but hides Delete and says "Remove at
+  push.rohanfk.in".
+- Reserve is 10 GB per device, editable in the push app.
 
 **Steps**
-- [ ] **11.0 Prove the transport first (L3), before anything is built.** Set up Syncthing-Fork on the tab: receive-only folder,
-      run condition "Wi-Fi only", exempt from battery optimisation, ColorOS "allow background activity". Done = a 5 GB
-      file dropped into `push/tab` with the tab locked for ≥1 h arrives complete in about size ÷ 40 MB/s plus a few minutes,
-      and a second drop after the tab sat locked overnight also arrives. Same test on the phone. If ColorOS kills
-      Syncthing, stop and rethink.
-- [ ] **11.1 Syncthing container on Unraid.** Done = container in autostart, `/mnt/user/data/push` mounted, REST reachable
-      from the cinephage container (which sits in the VPN netns), API key in `ananta-secrets.md`, appdata in the weekly
-      Appdata Backup, and one line reported to vaikuntha-core.
-- [ ] **11.2 Hardlink check.** Done = `ln` of a library file into `/data/push/…` from inside the cinephage container
-      succeeds, and `stat` shows link count 2.
+- [ ] **11.0 Prove the transport first (L3), before anything is built.** Set up Syncthing-Fork on the tab: receive-only
+      folder, run condition "Wi-Fi only", exempt from battery optimisation, ColorOS "allow background activity". Done = a
+      5 GB file dropped into `push/tab` with the tab locked for ≥1 h arrives complete in about size ÷ 40 MB/s plus a few
+      minutes, and a second drop after the tab sat locked overnight also arrives. Same test on the phone. If ColorOS
+      kills Syncthing, stop and rethink.
+- [ ] **11.1 Syncthing container on Unraid.** Done = container in autostart, `/mnt/user/data/push` mounted, REST on the
+      LAN with its API key in `ananta-secrets.md`, appdata in the weekly Appdata Backup, and one line reported to
+      vaikuntha-core.
+- [ ] **11.2 Hardlink check.** Done = `ln` of a library file into `/mnt/user/data/push/…` succeeds, and `stat` shows link count 2.
 - [ ] **11.3 Device-side hard stop.** Set `minDiskFree` = the reserve (10 GB) on each device's folder. Done = in a test
       with free space below the reserve, Syncthing pauses the folder with "insufficient space" instead of filling the disk.
-- [ ] **11.4 Free-space reading per device, fresh while locked: HA companion app.** Rohan installs the HA app on
-      the phone and tab and turns on its storage sensor. Cinephage reads the sensors from the HA API with a
-      long-lived token (stored in `ananta-secrets.md`). Done = Cinephage shows e.g. "Tab: 87 GB free · 9 min ago", and the
-      number tracks the device within one sensor refresh while the device is locked.
-- [ ] **11.5 Moonfin adopts pushed files.** Cinephage writes `push/<device>/.jfpush.json` (`relative path → Jellyfin item
-      id, size`). Moonfin scans it on start and on every Wi-Fi connect, and registers each file in the existing download
-      store, so `OfflineFirstStreamResolver` and `SyncService` work unchanged. For pushed titles this replaces 3.1/3.2.
-      Done = a pushed film opened from the library in Moonfin shows as downloaded, plays the local file, and its
+- [ ] **11.4 Free-space reading per device, fresh while locked: HA companion app.** Rohan installs the HA app on the
+      phone and tab and turns on its storage sensor. The push app reads the sensors from the HA API with a long-lived
+      token (stored in `ananta-secrets.md`). Done = the push app shows e.g. "Tab: 87 GB free · 9 min ago", and the number
+      tracks the device within one sensor refresh while the device is locked.
+- [ ] **11.5 Moonfin adopts pushed files.** The push app writes `push/<device>/.jfpush.json` (`relative path → Jellyfin
+      item id, size`). Moonfin scans it on start and on every Wi-Fi connect, and registers each file in the existing
+      download store, so `OfflineFirstStreamResolver` and `SyncService` work unchanged. For pushed titles this replaces
+      3.1/3.2. Done = a pushed film opened from the library in Moonfin shows as downloaded, plays the local file, and its
       progress/watched state lands on Jellyfin. Offline it plays from Downloads and syncs when the server is back (5.1).
-- [ ] **11.6 Cinephage UI (the cinephage session builds it; this is the spec).**
-      - Film / series / season / episode pages get **"Send to"** with one tick per device (Phone, Tab). It shows the size,
-        the device's free space with its age, and "fits" or "doesn't fit".
+- [ ] **11.6 Push app: browse and send.**
+      - Browse/search the Jellyfin library (films, series → seasons → episodes) with posters. Each title has **"Send to"**
+        with one tick per device (Phone, Tab). It shows the size, the device's free space with its age, and "fits" or
+        "doesn't fit". A tick shows when a title is already on a device.
       - **Fit rule:** `free − pending − this ≥ reserve`. `pending` = Syncthing `needBytes` for that device and folder
         (`/rest/db/completion`). If it won't fit: one line, e.g. "Tab: needs 34 GB, 21 GB free after queue".
-      - A season or series that doesn't fit opens an **episode picker** with a running total against free space. 
+      - A season or series that doesn't fit opens an **episode picker** with a running total against free space.
       - Free-space reading older than 6 h: still allowed, with a warning "free space unknown since …". 11.3 is the hard stop.
-      - **Devices page**, one row per device: connected / last seen (`/rest/system/connections`), free space and its
-        age, total on the device, and a queue with per-item state *queued → syncing x % (rate, ETA) → on device*. Flag a
-        stall when the device is connected but nothing moves for 5 min. A Remove button on each item.
       - Writes the manifest (11.5). Every error is one short line.
-      Done = from the MacBook, tick a season for the tab; the Devices page shows progress while the tab is locked, and
-      the season plays in Moonfin when the tab is woken.
-- [ ] **11.7 Remove from device, from the Cinephage UI.** On the Devices page, each device lists everything on it, with
-      Remove per item and multi-select (e.g. a whole season). The list shows *removing… → gone*. Done = removing a title
-      makes it disappear from the device's storage and from Moonfin's Downloads at the next sync, frees the space
-      shown on the Devices page, and leaves the library file and its Jellyfin watch state untouched.
-- [ ] **11.8 Hand-off to the cinephage session, after 11.0 passes.** Done = its `PLAN.md` has 11.6 + 11.7 as one
-      line pointing here.
+      Done = from the MacBook, tick a season for the tab, and it plays in Moonfin when the tab is woken.
+- [ ] **11.7 Push app: Devices page and remove.** One block per device: connected / last seen
+      (`/rest/system/connections`), free space and its age, total on the device, and a queue with per-item state
+      *queued → syncing x % (rate, ETA) → on device*. A stall is flagged when the device is connected but nothing moves
+      for 5 min. Everything on the device is listed, with Remove per item and multi-select (e.g. a whole season), shown as
+      *removing… → gone*. Done = progress moves while the tab is locked; removing a title makes it disappear from the
+      device's storage and from Moonfin's Downloads at the next sync, and frees the space shown.
+- [ ] **11.8 Works from the phone.** Done = the whole send → progress → remove flow works on the Oppo's browser
+      without zooming or horizontal scrolling.
+- [ ] **11.9 `push.rohanfk.in` public.** Same pattern as `rewatch`: ingress on the `ananta-ui` tunnel before the
+      catch-all, a proxied CNAME, and a CF Access app allowing Rohan's email. Access is the only gate (the app has no login),
+      and on the LAN it's `http://10.0.10.40:<port>`. The entry is recorded in `ananta-caddy.md`, with one line to
+      vaikuntha-core. Done = the public URL gives 302 → cloudflareaccess without a login and the app after one, and the
+      other tunnel names still answer.
