@@ -44,10 +44,10 @@ is checked before a send is accepted. `push.rohanfk.in` shows what's on each dev
 - When a season won't fit, the Cinephage popover doesn't pick episodes itself. "Pick episodes" opens the push app's picker.
 
 ## A. Transport — prove it before anything is built (L3)
-- [ ] **A1 Syncthing container on Unraid.** Done = container in autostart, `/mnt/user/data/push` mounted, REST on the
+- [x] **A1 Syncthing container on Unraid.** *(2026-12-05: Rohan installed it; settings corrected. Container `syncthing`, mounts only `/mnt/user/data/push/:/push`; GUI `http://10.0.10.40:8384` rohan/pass1234; LAN-only (no global discovery, relays or NAT); send-only folders `push-phone`, `push-tab`; device ID in `ananta-secrets.md`.)* Done = container in autostart, `/mnt/user/data/push` mounted, REST on the
       LAN with its API key in `ananta-secrets.md`, appdata in the weekly Appdata Backup, and one line reported to
-      vaikuntha-core. *Needs Rohan's OK: a new container on `.40`.*
-- [ ] **A2 Hardlink check.** Done = `ln` of a library file into `/mnt/user/data/push/…` succeeds, and `stat` shows link count 2.
+      vaikuntha-core. 
+- [x] **A2 Hardlink check.** Done = `ln` of a library file into `/mnt/user/data/push/…` succeeds, and `stat` shows link count 2. *(2026-12-05: link count went up by one, same inode; test link removed.)*
 - [ ] **A3 Syncthing-Fork on the tab (Rohan, ~10 min).** Receive-only folder, run condition "Wi-Fi only", exempt from
       battery optimisation, ColorOS "allow background activity", `minDiskFree` = 10 GB on the folder.
 - [ ] **A4 Locked-screen test on the tab.** Done = a 5 GB file dropped into `push/tab` with the tab locked for ≥1 h
