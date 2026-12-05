@@ -19,7 +19,8 @@ is checked before a send is accepted. `push.rohanfk.in` shows what's on each dev
 
 ## Decisions (Rohan, 2026-12-05)
 - [x] **D1** This replaces jf-player `PLAN.md` section 4 (the Jellyfin-playlist sync).
-- [x] **D2** Titles come off a device **only through our UI** (Remove). Nothing is auto-removed.
+- [x] **D2** Titles come off a device through our UI (Remove). The one exception is series with **smart mode** on (F,
+      added later by Rohan the same day): their watched episodes are auto-removed.
 - [x] **D3** Free space comes from the **HA companion app** storage sensor. Rohan installs it on the phone and tab.
 - [x] **D4** The button sits **in Cinephage** ("most Apple-like": see a title, press there). The engine and the
       Devices page are a **standalone app** at `push.rohanfk.in`, so the Cinephage fork carries only a thin button
@@ -102,6 +103,27 @@ is checked before a send is accepted. `push.rohanfk.in` shows what's on each dev
       and syncs when the server is back (jf-player PLAN 5.1). A removed film is gone from Downloads after the next scan.
 - [ ] **E3 Delete hidden for pushed titles.** Done = a pushed title shows "Remove at push.rohanfk.in" in place of Delete.
 - [ ] **E4 Release.** Done = a GitHub release that Obtainium picks up on the phone and tab, with E2 passing on both.
+
+## F. Later: Netflix-style smart episodes (Rohan, 2026-12-05) — after A–E
+**Wanted:** per series, new episodes are pushed automatically, the next unwatched ones are kept ready, and watched ones
+are deleted. ⚠️ **Upstream Moonfin 3.1 already has this in-app** (in `upstream-3.1`, not yet installed on the tab):
+"auto-download" follows a series and fetches new episodes, and "Smart downloads" (`smart_download_planner.dart`) keeps the next N
+unwatched episodes and deletes watched ones it queued itself, run by a background refresh task. Open question: does that
+task fire on a locked tab in Doze / ColorOS? Probably only in rare maintenance windows. That's why F0 comes first.
+- [ ] **F0 Measure upstream first (L3).** On the 3.1 build, follow one series with Smart downloads on, Wi-Fi only, tab
+      locked overnight. Done = recorded here: did a new or next episode land while locked, and how late? If yes, F is
+      settings only and F1–F4 are dropped. If no, build F1–F4 on the push side, where A4 already proved the transport.
+- [ ] **F1 Smart mode per series and device** (push app + Cinephage popover: "Keep next [N] ready on Tab").
+      Done = the setting is saved and shown on the Devices page.
+- [ ] **F2 Top-up.** A push-app job (every 15 min, plus on Jellyfin's new-item / played events) keeps the next N
+      unwatched episodes after the furthest watched one in `push/<device>/`, inside the fit rule. Done = a newly imported
+      episode of a followed series reaches the locked tab without anyone touching anything.
+- [ ] **F3 Auto-remove watched.** An episode Jellyfin marks played (synced from Moonfin, E2) is unlinked after a grace
+      period (default 1 day, so a half-finished rewatch isn't yanked). Only episodes smart mode pushed itself are removed;
+      hand-sent ones stay (same rule as upstream's planner). Done = watch an episode on the tab, and a day later it's gone
+      and the next one is there.
+- [ ] **F4 It never fills the device.** When the next episode won't fit, it's skipped with one line on the Devices page
+      ("Tab: no room for S02E05"), never a half-sync. Done = a test with low free space shows the line and no partial file.
 
 ## Done =
 A title sent from Cinephage on the MacBook arrives on the locked tab and phone, plays in Moonfin with progress on
