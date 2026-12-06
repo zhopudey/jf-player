@@ -11,6 +11,7 @@ import '../../../../util/download_grouping.dart';
 import '../../../navigation/destinations.dart';
 import '../../../widgets/adaptive/adaptive_dialog.dart';
 import '../../../widgets/overlay_sheet.dart';
+import '../../../widgets/push_removal.dart';
 
 /// The metadata line under a saved item's title.
 ///
@@ -86,6 +87,14 @@ Future<bool> deleteSavedItems(
   required List<String> itemIds,
 }) async {
   final l10n = AppLocalizations.of(context);
+  // Fork (PUSH_PLAN E3): pushed titles are removed in the push app, not here.
+  final (pushed, rest) = await splitPushed(itemIds);
+  if (pushed.isNotEmpty && rest.isEmpty) {
+    if (context.mounted) await showPushedInfo(context, count: pushed.length);
+    return false;
+  }
+  itemIds = rest;
+  if (!context.mounted) return false;
   final confirmed = await showFocusRestoringDialog<bool>(
     context: context,
     builder: (dialogContext) => AlertDialog.adaptive(
@@ -114,6 +123,9 @@ Future<bool> deleteSavedItems(
     final row = await repo.getItem(itemId);
     if (row == null) continue;
     await downloadService.deleteDownloadedFiles(AggregatedItem.fromOffline(row));
+  }
+  if (pushed.isNotEmpty && context.mounted) {
+    await showPushedInfo(context, count: pushed.length);
   }
   return true;
 }

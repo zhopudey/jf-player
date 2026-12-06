@@ -28,6 +28,7 @@ import '../../../data/repositories/mdblist_repository.dart';
 import '../../../data/repositories/tmdb_repository.dart';
 import '../../../data/services/background_service.dart';
 import '../../../data/services/auto_download_service.dart';
+import '../../widgets/push_removal.dart';
 import '../../../data/services/download_service.dart';
 import '../../../data/utils/video_range_label.dart';
 import '../../../data/models/download_quality.dart';
@@ -13381,6 +13382,7 @@ class _DeleteDownloadButton extends StatefulWidget {
 
 class _DeleteDownloadButtonState extends State<_DeleteDownloadButton> {
   bool _hasFiles = false;
+  bool _pushed = false;
   bool _checking = true;
   DownloadService? _downloadService;
 
@@ -13405,9 +13407,11 @@ class _DeleteDownloadButtonState extends State<_DeleteDownloadButton> {
   Future<void> _checkFiles() async {
     final service = GetIt.instance<DownloadService>();
     final exists = await service.hasDownloadedFiles(widget.item);
+    final pushed = exists && await isPushedItem(widget.item.id);
     if (mounted) {
       setState(() {
         _hasFiles = exists;
+        _pushed = pushed;
         _checking = false;
       });
     }
@@ -13416,6 +13420,21 @@ class _DeleteDownloadButtonState extends State<_DeleteDownloadButton> {
   @override
   Widget build(BuildContext context) {
     if (_checking || !_hasFiles) return const SizedBox.shrink();
+
+    if (_pushed) {
+      return _DetailActionButton(
+        label: pushRemoveLabel,
+        icon: Icons.cloud_sync_outlined,
+        onPressed: () => showPushedInfo(context),
+        focusNode: widget.focusNode,
+        onFocused: widget.onFocused,
+        onArrowUp: widget.onArrowUp,
+        onArrowDown: widget.onArrowDown,
+        onArrowLeft: widget.onArrowLeft,
+        onArrowRight: widget.onArrowRight,
+        suppressAutoScrollToTop: widget.suppressAutoScrollToTop,
+      );
+    }
 
     return _DetailActionButton(
       label: AppLocalizations.of(context).deleteDownloadedFiles,
@@ -13446,6 +13465,10 @@ class _DeleteDownloadButtonState extends State<_DeleteDownloadButton> {
     AggregatedItem item, {
     VoidCallback? onDeleted,
   }) async {
+    if (await isPushedItem(item.id)) {
+      if (context.mounted) await showPushedInfo(context);
+      return;
+    }
     final l10n = AppLocalizations.of(context);
     final typeLabel = switch (item.type) {
       'Series' => l10n.deleteSeriesFiles(item.seriesName ?? item.name),
