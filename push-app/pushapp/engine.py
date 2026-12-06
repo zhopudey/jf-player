@@ -56,7 +56,8 @@ class Result:
 
 class Engine:
     def __init__(self, data_root: str, jellyfin, syncthing=None, devices: dict | None = None,
-                 media: str = "media", push: str = "push", owner: tuple[int, int] | None = (99, 100)):
+                 media: str = "media", push: str = "push", owner: tuple[int, int] | None = (99, 100),
+                 lock_dir: str | None = None):
         """`jellyfin.item_for(library_path) -> Item | None`; `syncthing.scan(folder, subs)`.
         `devices` maps device name → {"folder": syncthing folder id, ...}."""
         self.data = os.path.abspath(data_root)
@@ -66,6 +67,7 @@ class Engine:
         self.st = syncthing
         self.devices = devices or {}
         self.owner = owner
+        self.lock_dir = lock_dir or self.push
 
     # ---- paths -------------------------------------------------------------------
     def device_dir(self, device: str) -> str:
@@ -89,6 +91,23 @@ class Engine:
             raise PushError(f"bad path: {path}")
         return p
 
+    def expand(self, paths: list[str], device: str | None = None) -> list[str]:
+        """Relative video paths for a mix of files and folders (a film's folder, a season, a whole
+        series). Folders are looked up in the library, or in the device folder when `device` is given."""
+        base = self.device_dir(device) if device else self.media
+        out: list[str] = []
+        for p in paths:
+            rel = self.rel_of(p)
+            full = os.path.join(base, rel)
+            if os.path.isdir(full):
+                for dirpath, dirnames, filenames in os.walk(full):
+                    dirnames[:] = sorted(d for d in dirnames if not d.startswith("."))
+                    out += [os.path.relpath(os.path.join(dirpath, n), base) for n in sorted(filenames)
+                            if not n.startswith(".") and n.lower().endswith(VIDEO)]
+            else:
+                out.append(rel)
+        return list(dict.fromkeys(out))
+
     def _sidecars(self, directory: str, video_name: str) -> list[str]:
         stem = os.path.splitext(video_name)[0]
         try:
@@ -101,8 +120,8 @@ class Engine:
     # ---- locking -----------------------------------------------------------------
     @contextmanager
     def _lock(self, device: str):
-        os.makedirs(self.push, exist_ok=True)
-        with open(os.path.join(self.push, f".lock-{device}"), "w") as f:
+        os.makedirs(self.lock_dir, exist_ok=True)
+        with open(os.path.join(self.lock_dir, f".lock-{device}"), "w") as f:
             fcntl.flock(f, fcntl.LOCK_EX)
             try:
                 yield

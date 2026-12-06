@@ -19,8 +19,10 @@ is checked before a send is accepted. `push.rohanfk.in` shows what's on each dev
   battery reminder automation offered, not answered.
 - **C1 done 2026-12-06 19:40** (engine + CLI, real send/remove on the tab passed; see C1). The A4 overnight drops use
   the old `movies/<folder>` layout, so the morning step still needs `write_manifest.py` (delete it once those are adopted).
-- **Next build:** C2 API (stdlib HTTP server in a `push` container, `/mnt/user/data:/data` as one mount), C3 Devices
-  page, then E3, then hand D to the cinephage session. Free space for the fit rule waits on B1/B2 (HA app + token).
+- **C2 done 2026-12-06 20:00:** API live at `http://10.0.10.40:8097` (container `push`; see C2).
+- **Next build:** C3 Devices page (served by the same container), then E3, then hand D to the cinephage session
+  (D-1 can go now: C2 is live). Free space for the fit rule waits on B1/B2 (HA app + token); add `"ha": {url, token}`
+  and per-device `"free_sensor"` to `/mnt/cache/appdata/push/config.json`, then verify the sensor parser.
 - Phone not yet on 30000173 (only the tab is).
 
 ## The pieces
@@ -92,7 +94,17 @@ is checked before a send is accepted. `push.rohanfk.in` shows what's on each dev
       size`). **Fit rule:** `free − pending − this ≥ reserve`, where `pending` = Syncthing `needBytes` for that device and
       folder (`/rest/db/completion`). Done = unit tests for the fit rule and manifest round-trip, plus a send/remove on the
       NAS leaving the right files and manifest.
-- [ ] **C2 API** (LAN, used by the Cinephage button and the app's own pages):
+- [x] **C2 API** *(2026-12-06 20:00: `pushapp/server.py`, stdlib `ThreadingHTTPServer`, container **`push`** on `.40`
+      port **8097** (`push-app/deploy.sh` builds + restarts it; restart unless-stopped, runs as 99:100, mounts
+      `/mnt/user/data:/data` + `/mnt/cache/appdata/push:/config`; reserve overrides in `state.json` there;
+      CLI: `docker exec push python -m pushapp ls tab`). Extras: paths may be folders (film, season, series) and
+      `/mnt/user/data/…` host paths are accepted; `PUT /api/devices/<name> {reserve_gb}` for C3. Curl run: devices
+      (both connected, on-device totals right), check on Spider-Noir S01 (8 eps, "1 of 8 already on Tab"), send E02+E03 →
+      items went syncing → 93 % → on device in ~35 s (3.2 GB), remove by series folder → all 3 gone, errors one line
+      each (400/404). **Measured:** Syncthing's `RemoteDownloadProgress` events stay empty here (v2.1.7), so per-title
+      % is shown only when one title is in flight; otherwise the device-level pending/rate/ETA. **`fits` is `null`
+      until B1/B2** (free space unknown); the HA storage-sensor parser is written but unverified.)*
+      (LAN, used by the Cinephage button and the app's own pages):
       `GET /api/devices` (name, connected, last seen, free + age, reserve, pending, on-device total) ·
       `POST /api/check {paths[]}` → per device: size, fits, already on device ·
       `POST /api/send {device, paths[]}` · `POST /api/remove {device, paths[]}` · `GET /api/items?device=` (per-item state

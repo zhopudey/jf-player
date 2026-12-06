@@ -55,6 +55,32 @@ class Jellyfin:
             return self._index.get(path)
 
 
+class HomeAssistant:
+    """Free space per device from the HA companion app's storage sensor (PUSH_PLAN B1/B2)."""
+
+    def __init__(self, url: str, token: str):
+        self.url, self.h = url.rstrip("/"), {"Authorization": f"Bearer {token}"}
+
+    def free(self, sensor: str) -> tuple[int | None, float | None]:
+        """(free bytes, unix time of the reading). UNVERIFIED until B1: the companion app's storage
+        sensor is believed to report % free as state with "Free internal storage": "57.8 GB" as an
+        attribute; a plain GB state is accepted too."""
+        from datetime import datetime
+        s = _get(f"{self.url}/api/states/{sensor}", self.h, timeout=10)
+        attrs = s.get("attributes") or {}
+        mults = {"GB": 1024**3, "GiB": 1024**3, "MB": 1024**2, "MiB": 1024**2, "TB": 1024**4}
+        text = attrs.get("Free internal storage")
+        if text is None and attrs.get("unit_of_measurement") in mults:
+            text = f'{s.get("state")} {attrs["unit_of_measurement"]}'
+        try:
+            num, unit = str(text).split()
+            val, mult = float(num), mults[unit]
+        except (ValueError, KeyError):
+            return None, None
+        at = datetime.fromisoformat(s["last_updated"].replace("Z", "+00:00")).timestamp()
+        return int(val * mult), at
+
+
 class Syncthing:
     def __init__(self, url: str, key: str):
         self.url, self.h = url.rstrip("/"), {"X-API-Key": key}
@@ -62,6 +88,33 @@ class Syncthing:
     def scan(self, folder: str, subs: list[str]) -> None:
         q = [("folder", folder)] + [("sub", s) for s in subs]
         _get(f"{self.url}/rest/db/scan?{urllib.parse.urlencode(q)}", self.h, timeout=10, method="POST")
+
+    def connections(self) -> dict:
+        return _get(f"{self.url}/rest/system/connections", self.h, timeout=10).get("connections", {})
+
+    def device_stats(self) -> dict:
+        return _get(f"{self.url}/rest/stats/device", self.h, timeout=10)
+
+    def remote_need(self, folder: str, device_id: str) -> list[dict]:
+        """Files the device still needs (name, size, deleted)."""
+        q = urllib.parse.urlencode({"folder": folder, "device": device_id, "perpage": 100000})
+        return _get(f"{self.url}/rest/db/remoteneed?{q}", self.h, timeout=20).get("files", [])
+
+    def local_names(self, folder: str, prefix: str = "") -> set[str]:
+        """Paths the NAS has already scanned into its index (a fresh hardlink isn't, for ~65 s/5 GB)."""
+        q = urllib.parse.urlencode({"folder": folder, "prefix": prefix} if prefix else {"folder": folder})
+        tree = _get(f"{self.url}/rest/db/browse?{q}", self.h, timeout=20) or []
+        out: set[str] = set()
+
+        def walk(nodes, base):
+            for n in nodes:
+                p = f"{base}{n['name']}"
+                if n.get("type") == "FILE_INFO_TYPE_DIRECTORY":
+                    walk(n.get("children") or [], p + "/")
+                else:
+                    out.add(p)
+        walk(tree, f"{prefix}/" if prefix else "")
+        return out
 
     def need_bytes(self, folder: str, device_id: str) -> int:
         """Bytes Syncthing still has to send this device: the `pending` term of the fit rule."""

@@ -23,7 +23,8 @@ def load(path: str) -> tuple[Engine, dict]:
     with open(path) as f:
         cfg = json.load(f)
     st = Syncthing(**cfg["syncthing"])
-    eng = Engine(cfg.get("data", "/data"), Jellyfin(**cfg["jellyfin"]), st, cfg["devices"])
+    eng = Engine(cfg.get("data", "/data"), Jellyfin(**cfg["jellyfin"]), st, cfg["devices"],
+                 lock_dir=os.path.dirname(os.path.abspath(path)))
     return eng, cfg
 
 

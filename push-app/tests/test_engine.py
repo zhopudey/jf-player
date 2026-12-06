@@ -160,6 +160,12 @@ class EngineTest(unittest.TestCase):
         self.assertEqual(unknown, ["stray/x.mkv"])
         self.assertEqual(m["items"], [])
 
+    def test_expand_folders(self):
+        self.assertEqual(self.eng.expand([os.path.join(self.media, "tv-shows-english/Show")]), [self.EP1, self.EP2])
+        self.assertEqual(self.eng.expand(["rk-movies-english/Heat (1995)", self.FILM]), [self.FILM])
+        self.eng.send("tab", [self.EP1])
+        self.assertEqual(self.eng.expand(["tv-shows-english/Show"], device="tab"), [self.EP1])
+
     def test_size_of_counts_subs(self):
         self.assertEqual(self.eng.size_of(self.FILM), 1007)
         self.assertEqual(self.eng.size_of(self.EP1), 300)
