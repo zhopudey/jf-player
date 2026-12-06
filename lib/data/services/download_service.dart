@@ -2315,6 +2315,50 @@ class DownloadService extends ChangeNotifier implements AutoDownloadDownloader {
     }
   }
 
+  /// Fork (PUSH_PLAN E2): records a file Syncthing put on the device as a
+  /// finished download of [itemId], so it plays locally and syncs progress
+  /// like any other download. The file stays where it is; the app never
+  /// deletes it ([_deleteStoredFile] skips push rows).
+  Future<void> adoptPushedFile({
+    required String itemId,
+    required String path,
+    required int sizeBytes,
+  }) async {
+    final full = await _ensureFullItem(
+      AggregatedItem(id: itemId, serverId: _serverId, rawData: {'Id': itemId}),
+    );
+    final metadata = await withMediaSegments(
+      _client.itemsApi,
+      itemId,
+      full.rawData,
+    );
+    await _offlineRepo.upsertItem(
+      DownloadedItemsCompanion(
+        itemId: Value(itemId),
+        serverId: Value(_serverId),
+        type: Value(full.type ?? 'Unknown'),
+        name: Value(full.name),
+        localFilePath: Value(path),
+        metadataJson: Value(jsonEncode(metadata)),
+        downloadStatus: const Value(2),
+        downloadProgress: const Value(1.0),
+        fileSizeBytes: Value(sizeBytes),
+        downloadedAt: Value(DateTime.now()),
+        qualityPreset: Value(DownloadQuality.original.name),
+        downloadSource: Value(DownloadSource.push.name),
+        seriesId: Value(full.seriesId),
+        seasonId: Value(full.seasonId),
+        seriesName: Value(full.seriesName),
+        seasonName: Value(full.rawData['SeasonName'] as String?),
+        indexNumber: Value(full.indexNumber),
+        parentIndexNumber: Value(full.parentIndexNumber),
+        playbackPositionTicks: Value(full.playbackPositionTicks ?? 0),
+      ),
+    );
+    await _populateOfflineAssets(full);
+    notifyListeners();
+  }
+
   /// See [FeatureDetector.supportsTranscodedDownloads].
   bool get canDownloadTranscoded =>
       _client.features.supportsTranscodedDownloads;
@@ -3535,6 +3579,9 @@ class DownloadService extends ChangeNotifier implements AutoDownloadDownloader {
   Future<void> _deleteStoredFile(DownloadedItem? row) async {
     final path = row?.localFilePath;
     if (path == null || path.isEmpty) return;
+    // Fork: a pushed file belongs to the NAS push folder (Syncthing), never
+    // to the app. Only its row goes; the push app removes the file.
+    if (row?.downloadSource == DownloadSource.push.name) return;
     await _deleteFileArtifacts(path);
   }
 

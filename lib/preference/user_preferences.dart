@@ -4854,6 +4854,12 @@ class UserPreferences extends ChangeNotifier {
     defaultValue: 350,
   );
 
+  // Fork (PUSH_PLAN E1): where Syncthing puts pushed titles on this device.
+  static final pushFolderPath = Preference(
+    key: 'push_folder_path',
+    defaultValue: '/storage/emulated/0/Push',
+  );
+
   static final customDownloadPath = Preference(
     key: 'download_custom_path',
     defaultValue: '',

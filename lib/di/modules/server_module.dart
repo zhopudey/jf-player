@@ -14,6 +14,7 @@ import '../../data/services/connectivity_service.dart';
 import '../../data/services/download_notification_service.dart';
 import '../../data/services/download_service.dart';
 import '../../data/services/media_server_client_factory.dart';
+import '../../data/services/push_folder_service.dart';
 import '../../data/services/push_messaging_service.dart';
 import '../../data/services/saved_media_presence.dart';
 import '../../data/services/seerr_notification_service.dart';
@@ -124,6 +125,9 @@ void setActiveServerClient(
     );
   }
 
+  // Fork (PUSH_PLAN E2): adopt titles Syncthing pushed to this device.
+  _replacePushFolderService(downloadService, background: background);
+
   if (AutoDownloadService.isSupportedPlatform) {
     _replaceAutoDownloadService(
       rawClient,
@@ -148,6 +152,30 @@ void setActiveServerClient(
       ),
     );
   }
+}
+
+/// Fork (PUSH_PLAN E2): one push-folder scanner per signed-in account, on
+/// the app engine only (a background isolate has no foreground to wait for).
+void _replacePushFolderService(
+  DownloadService downloads, {
+  required bool background,
+}) {
+  if (_getIt.isRegistered<PushFolderService>()) {
+    _getIt<PushFolderService>().dispose();
+    _getIt.unregister<PushFolderService>();
+  }
+  if (background ||
+      !PushFolderService.isSupported ||
+      !_getIt.isRegistered<OfflineRepository>()) {
+    return;
+  }
+  final service = PushFolderService(
+    downloads: downloads,
+    repository: _getIt<OfflineRepository>(),
+    prefs: _getIt<UserPreferences>(),
+  );
+  _getIt.registerSingleton<PushFolderService>(service);
+  service.attach();
 }
 
 /// Sign-out: nobody is left to check for, so the auto-download service goes
