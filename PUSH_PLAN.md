@@ -138,7 +138,9 @@ is checked before a send is accepted. `push.rohanfk.in` shows what's on each dev
       Screenshots `/projects/jf-player/push/browse-*.png`.)* Search the Jellyfin library; series → seasons → episodes with a running total
       against free space. This is where "Pick episodes" lands from Cinephage. Done = picking 3 of 10 episodes sends only those 3.
 - [ ] **C5 Works on the phone.** Done = the full flow works in the Oppo's browser without zooming or horizontal scrolling.
-- [ ] **C6 `push.rohanfk.in` public.** Same pattern as `rewatch`: ingress on the `ananta-ui` tunnel before the catch-all,
+- [x] **C6 `push.rohanfk.in` public.** *(2026-12-06 21:30: Access app `push` (created first) → tunnel config v22→v23 →
+      CNAME. Public 302 → cloudflareaccess, connector `.26` → `/api/health` 200, rewatch/cinephage/oc/sutra/grantha/
+      ananta/files unchanged. Recorded in `ananta-caddy.md`.)* Same pattern as `rewatch`: ingress on the `ananta-ui` tunnel before the catch-all,
       a proxied CNAME, and a CF Access app allowing Rohan's email. Access is the only gate. Recorded in `ananta-caddy.md`,
       with one line to vaikuntha-core. Done = the public URL gives 302 → cloudflareaccess without a login and the app after
       one, and the other tunnel names still answer.
