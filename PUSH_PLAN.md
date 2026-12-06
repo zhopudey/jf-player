@@ -21,7 +21,8 @@ is checked before a send is accepted. `push.rohanfk.in` shows what's on each dev
   the old `movies/<folder>` layout, so the morning step still needs `write_manifest.py` (delete it once those are adopted).
 - **C2 done 2026-12-06 20:00:** API live at `http://10.0.10.40:8097` (container `push`; see C2).
 - **C3 built 2026-12-06 20:40** (page at `http://10.0.10.40:8097/`); open: one run with the tab confirmed locked.
-- **Next build:** C4 browse + episode picker, then E3, then hand D to the cinephage session
+- **C4 done 2026-12-06 21:10.** Button contract written into section D.
+- **Next build:** E3, C5/C6 (phone check + public URL), then hand D to the cinephage session
   (D-1 can go now: C2 is live). Free space for the fit rule waits on B1/B2 (HA app + token); add `"ha": {url, token}`
   and per-device `"free_sensor"` to `/mnt/cache/appdata/push/config.json`, then verify the sensor parser.
 - Phone not yet on 30000173 (only the tab is).
@@ -127,7 +128,14 @@ is checked before a send is accepted. `push.rohanfk.in` shows what's on each dev
       connected but nothing moves for 5 min. Everything on the device is listed, with Remove per item and multi-select,
       shown as *removing… → gone*. Every error is one short line. Done = progress visibly moves while the tab is locked;
       a removed title is gone from the device and the freed space shows.
-- [ ] **C4 Browse + episode picker.** Search the Jellyfin library; series → seasons → episodes with a running total
+- [x] **C4 Browse + episode picker.** *(2026-12-06 21:10: "Browse" tab — search (films + series, posters proxied via
+      `/api/image/<id>`), film sheet (Send per device, fits/doesn't fit, "On Tab"), series → seasons (the first with
+      something unwatched opens) → episodes with watched state (Jellyfin user `rohan`), "Pick unwatched"/"Pick all",
+      device switch, sticky bar "3 episodes · 4.8 GB · Tab: 127 GB free → 122 GB after", Send disabled when it doesn't fit.
+      API refuses a send that doesn't fit, and won't push a second copy of a title already there under another path.
+      Headless test (`push-app/tools/c4.py`): picked E02/E05/E07 of Spider-Noir's 8 → exactly those 3 in `push/tab/`
+      (removed again). Deep link `/#/pick?path=…Season 01&device=phone` opens that season with Phone selected.
+      Screenshots `/projects/jf-player/push/browse-*.png`.)* Search the Jellyfin library; series → seasons → episodes with a running total
       against free space. This is where "Pick episodes" lands from Cinephage. Done = picking 3 of 10 episodes sends only those 3.
 - [ ] **C5 Works on the phone.** Done = the full flow works in the Oppo's browser without zooming or horizontal scrolling.
 - [ ] **C6 `push.rohanfk.in` public.** Same pattern as `rewatch`: ingress on the `ananta-ui` tunnel before the catch-all,
@@ -136,6 +144,14 @@ is checked before a send is accepted. `push.rohanfk.in` shows what's on each dev
       one, and the other tunnel names still answer.
 
 ## D. Cinephage button (cinephage session builds this from this spec)
+- **Contract for the button (live on `http://10.0.10.40:8097`, all JSON, errors `{"error": "<one line>"}`):**
+  - `POST /api/check {"paths": [<file or folder>…]}` → `{"items": [{path, name, size, known}], "devices": [{device, label,
+    size (to add), total, on_device (count), of, fits (true/false/null = free unknown), free, free_age_s, pending, reserve}]}`.
+    Folders work (film folder, season, whole series); `/data/…` and `/mnt/user/data/…` both accepted.
+  - `POST /api/send {"device": "tab", "paths": […]}` → `{"results": [{rel, status: sent|already, size}]}`; 400 with
+    "Doesn't fit on Tab: …" when it doesn't.
+  - "Pick episodes" → open `https://push.rohanfk.in/#/pick?path=<season folder>&device=<name>` (until C6:
+    `http://10.0.10.40:8097/…`). "Open progress" → `…/#/devices`.
 - [ ] **D-1 Hand-off.** Done = the cinephage `PLAN.md` has one line pointing to this section, after C2 is live.
 - [ ] **D-2 Button + popover.** "Send to" on film, series, season and episode pages. The popover shows one row per device:
       size, free space with age, fits / doesn't fit, and "on device" if it's already there. A season that doesn't fit

@@ -6,6 +6,10 @@ POST /api/check  {paths[]}         per device: size to add, fits, how many alrea
 POST /api/send   {device, paths[]}
 POST /api/remove {device, paths[]}
 GET  /api/items?device=            what's in the device folder: preparing → syncing (x %) → on device
+GET  /api/search?q=                films and series (C4)
+GET  /api/title/<id>               a film, or a series with every episode: size, watched, on which device
+GET  /api/resolve?path=            library path (Cinephage "Pick episodes") → {id, season}
+GET  /api/image/<id>?w=            poster, proxied so the Jellyfin key stays server-side
 Paths may be files or folders (a film folder, a season, a series), as /data/media/…, /mnt/user/data/media/…
 or library-relative. Every error is {"error": "<one line>"}.
 """
@@ -17,6 +21,7 @@ import re
 import sys
 import threading
 import time
+import urllib.error
 import urllib.parse
 from collections import deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -171,6 +176,78 @@ class App:
                         "pending": pending, "reserve": self.reserve(dev)})
         return {"items": items, "devices": out}
 
+    # ---- browse (C4) ---------------------------------------------------------------------
+    def usable(self, dev: str) -> int | None:
+        """What a send may add now: free − pending − reserve. None while free space is unknown."""
+        d = self.devices[dev]
+        free, at = self.free(dev)
+        if free is None or time.time() - at > FREE_STALE_S:
+            return None
+        return free - self.st.need_bytes(d["folder"], d["id"]) - self.reserve(dev)
+
+    def send(self, dev: str, rels: list[str]):
+        label = self.devices[dev].get("label", dev)
+        # already on the device under another path (the old movies/… test files): don't push a second copy
+        ids = {i.get("itemId") for i in self.eng.read_manifest(dev).get("items", [])}
+        dup = [r for r in rels if (it := self.eng.jf.item_for(os.path.join(self.eng.media, r))) and it.id in ids
+               and not self.eng.on_device(dev, r)]
+        rels = [r for r in rels if r not in dup]
+        add = sum(self.eng.size_of(r) for r in rels if not self.eng.on_device(dev, r))
+        room = self.usable(dev)
+        if room is not None and not fits(room + self.reserve(dev), 0, add, self.reserve(dev)):
+            raise PushError(f"Doesn't fit on {label}: needs {add / GB:.1f} GB, {max(0, room) / GB:.1f} GB usable")
+        from .engine import Result
+        return self.eng.send(dev, rels) + [Result(r, "already") for r in dup]
+
+    def search(self, term: str) -> list[dict]:
+        term = term.strip()
+        if len(term) < 2:
+            return []
+        return [{"id": i["Id"], "type": i["Type"], "name": i["Name"], "year": i.get("ProductionYear"),
+                 "count": i.get("ChildCount")} for i in self.eng.jf.search(term)]
+
+    def _row(self, item_id, path, size, on_sets) -> dict:
+        try:
+            rel = self.eng.rel_of(path) if path else None
+        except PushError:
+            rel = None
+        # by path, or by item id for files pushed under another path (the old movies/… test files)
+        return {"path": rel, "size": size or 0, "on": {d: rel in s or item_id in s for d, s in on_sets.items()}}
+
+    def title(self, item_id: str) -> dict:
+        jf = self.eng.jf
+        it = jf.item(item_id)
+        on_sets = {d: set(self.eng.pushed(d)) | {i.get("itemId") for i in self.eng.read_manifest(d).get("items", [])}
+                   for d in self.devices}
+        size_of = lambda x: ((x.get("MediaSources") or [{}])[0].get("Size"))
+        played = lambda x: bool((x.get("UserData") or {}).get("Played"))
+        base = {"id": it["Id"], "type": it["Type"], "name": it["Name"], "year": it.get("ProductionYear")}
+        if it["Type"] == "Movie":
+            return {**base, "file": {**self._row(it["Id"], it.get("Path"), size_of(it), on_sets), "played": played(it)}}
+        if it["Type"] != "Series":
+            raise PushError(f"can't send a {it['Type']}")
+        seasons: dict[str, dict] = {}
+        for e in jf.episodes(item_id):
+            sid = e.get("SeasonId") or "none"
+            season = seasons.setdefault(sid, {"id": sid, "name": e.get("SeasonName") or "Specials",
+                                              "number": e.get("ParentIndexNumber"), "episodes": []})
+            season["episodes"].append({"id": e["Id"], "name": e.get("Name"), "index": e.get("IndexNumber"),
+                                       "season": e.get("ParentIndexNumber"), "played": played(e),
+                                       **self._row(e["Id"], e.get("Path"), size_of(e), on_sets)})
+        return {**base, "seasons": list(seasons.values())}
+
+    def resolve(self, path: str) -> dict:
+        rels = self.eng.expand([path])
+        items = [self.eng.jf.item_for(os.path.join(self.eng.media, r)) for r in rels]
+        items = [i for i in items if i]
+        if not items:
+            raise PushError("Jellyfin doesn't know anything at that path")
+        first = items[0]
+        if first.type == "Episode":
+            seasons = {i.season_id for i in items}
+            return {"id": first.series_id, "season": seasons.pop() if len(seasons) == 1 else None}
+        return {"id": first.id, "season": None}
+
     def items(self, dev: str) -> list[dict]:
         d = self.devices.get(dev)
         if d is None:
@@ -254,6 +331,13 @@ class Handler(BaseHTTPRequestHandler):
         return b
 
     @staticmethod
+    def _id(path: str) -> str:
+        i = path.rsplit("/", 1)[1]
+        if not re.fullmatch(r"[0-9a-f]{32}", i):
+            raise PushError("bad item id")
+        return i
+
+    @staticmethod
     def _paths(b: dict) -> list[str]:
         p = b.get("paths")
         if not isinstance(p, list) or not p or not all(isinstance(x, str) for x in p):
@@ -268,6 +352,21 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if method == "GET" and path == "/":
                 return self._static("index.html", "text/html; charset=utf-8")
+            if method == "GET" and path == "/api/search":
+                return self._send(200, a.search(q.get("q", "")))
+            if method == "GET" and path.startswith("/api/title/"):
+                return self._send(200, a.title(self._id(path)))
+            if method == "GET" and path == "/api/resolve":
+                return self._send(200, a.resolve(re.sub(r"^/mnt/user/data/", "/data/", q.get("path", ""))))
+            if method == "GET" and path.startswith("/api/image/"):
+                data, ctype = a.eng.jf.image(self._id(path), max(40, min(800, int(q.get("w", "200")))))
+                self.send_response(200)
+                self.send_header("Content-Type", ctype)
+                self.send_header("Content-Length", str(len(data)))
+                self.send_header("Cache-Control", "max-age=86400")
+                self.end_headers()
+                self.wfile.write(data)
+                return
             if method == "GET" and path == "/api/health":
                 return self._send(200, {"ok": True})
             if method == "GET" and path == "/api/devices":
@@ -290,7 +389,7 @@ class Handler(BaseHTTPRequestHandler):
                 a.eng.device_dir(dev if isinstance(dev, str) else "")
                 if path == "/api/send":
                     rels = a.eng.expand(self._paths(b))
-                    res = a.eng.send(dev, rels)
+                    res = a.send(dev, rels)
                 else:
                     rels = a.eng.expand(self._paths(b), device=dev)
                     a.note_removed(dev, rels)
@@ -300,6 +399,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(404, {"error": f"no such endpoint: {method} {path}"})
         except PushError as e:
             return self._send(400, {"error": str(e)})
+        except urllib.error.HTTPError as e:
+            return self._send(502 if e.code >= 500 else 404, {"error": f"Jellyfin/Syncthing said {e.code}"})
         except Exception as e:
             msg = str(e).splitlines()[0] if str(e) else type(e).__name__
             return self._send(500, {"error": msg[:160]})

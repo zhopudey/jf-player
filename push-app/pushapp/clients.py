@@ -23,17 +23,17 @@ class Jellyfin:
     under /data/media, so paths compare directly. The whole Movie+Episode index is one call;
     it is cached and refetched on a miss (rate-limited), so a just-imported file is found."""
 
-    def __init__(self, url: str, key: str, ttl: float = 600, miss_refresh: float = 30):
+    def __init__(self, url: str, key: str, user: str | None = None, ttl: float = 600, miss_refresh: float = 30):
         self.url, self.key = url.rstrip("/"), key
+        self.user, self._uid = user, None  # user name whose watched state the picker shows
         self.ttl, self.miss_refresh = ttl, miss_refresh
         self._index: dict[str, Item] = {}
         self._at = 0.0
         self._lock = threading.Lock()
 
     def _fetch(self) -> None:
-        q = urllib.parse.urlencode({"Recursive": "true", "IncludeItemTypes": "Movie,Episode",
-                                    "Fields": "Path", "EnableImages": "false", "EnableUserData": "false"})
-        data = _get(f"{self.url}/Items?{q}", {"Authorization": f'MediaBrowser Token="{self.key}"'})
+        data = self.get("/Items", Recursive="true", IncludeItemTypes="Movie,Episode", Fields="Path",
+                        EnableImages="false", EnableUserData="false")
         idx = {}
         for it in data.get("Items", []):
             p = it.get("Path")
@@ -43,8 +43,42 @@ class Jellyfin:
                 name = f'{it.get("SeriesName")} S{it.get("ParentIndexNumber") or 0:02}E{it.get("IndexNumber") or 0:02}'
             else:
                 name = it.get("Name") or p.rsplit("/", 1)[-1]
-            idx[p] = Item(it["Id"], name)
+            idx[p] = Item(it["Id"], name, it.get("Type", "Movie"), it.get("SeriesId"), it.get("SeasonId"))
         self._index, self._at = idx, time.monotonic()
+
+    @property
+    def _h(self) -> dict:
+        return {"Authorization": f'MediaBrowser Token="{self.key}"'}
+
+    def get(self, path: str, **q):
+        qs = urllib.parse.urlencode({k: v for k, v in q.items() if v is not None})
+        return _get(f"{self.url}{path}?{qs}", self._h)
+
+    def uid(self) -> str:
+        if self._uid is None:
+            users = self.get("/Users")
+            pick = [u for u in users if u["Name"] == self.user] or \
+                   [u for u in users if u.get("Policy", {}).get("IsAdministrator")] or users
+            self._uid = pick[0]["Id"]
+        return self._uid
+
+    def search(self, term: str) -> list[dict]:
+        return self.get(f"/Users/{self.uid()}/Items", searchTerm=term, IncludeItemTypes="Movie,Series",
+                        Recursive="true", Limit=40, Fields="Path,ProductionYear,ChildCount",
+                        EnableImages="false").get("Items", [])
+
+    def item(self, item_id: str) -> dict:
+        return self.get(f"/Users/{self.uid()}/Items/{item_id}", Fields="Path,MediaSources,ProductionYear")
+
+    def episodes(self, series_id: str) -> list[dict]:
+        return self.get(f"/Shows/{series_id}/Episodes", UserId=self.uid(), Fields="Path,MediaSources",
+                        EnableImages="false").get("Items", [])
+
+    def image(self, item_id: str, width: int) -> tuple[bytes, str]:
+        q = urllib.parse.urlencode({"maxWidth": width, "quality": 85})
+        req = urllib.request.Request(f"{self.url}/Items/{item_id}/Images/Primary?{q}", headers=self._h)
+        with urllib.request.urlopen(req, timeout=20) as r:
+            return r.read(), r.headers.get("Content-Type", "image/jpeg")
 
     def item_for(self, path: str) -> Item | None:
         with self._lock:

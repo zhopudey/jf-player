@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Push devices</title>
+<title>Push</title>
 <style>
 :root {
   --bg: #f5f5f7; --card: #fff; --text: #1d1d1f; --muted: #6e6e73; --line: #e5e5ea;
@@ -67,6 +67,43 @@ input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--accent); f
   border-radius: 14px; padding: 10px 12px; display: flex; align-items: center; justify-content: space-between; gap: 10px;
   box-shadow: 0 6px 24px rgba(0,0,0,.12); }
 .selbar .linkbtn { font-size: 14px; }
+.tabs { display: inline-flex; background: var(--chip); border-radius: 10px; padding: 3px; gap: 2px; }
+.tabs a { text-decoration: none; color: var(--text); font-weight: 600; font-size: 15px; padding: 6px 16px; border-radius: 8px; }
+.tabs a.on { background: var(--card); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+.search { width: 100%; font: inherit; font-size: 17px; padding: 11px 14px; border-radius: 12px; border: 0;
+  background: var(--card); color: var(--text); outline: none; margin-bottom: 12px; -webkit-appearance: none; }
+.search:focus { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent); }
+.results li { cursor: pointer; }
+.results a, a.row { color: inherit; text-decoration: none; display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; }
+.poster { width: 44px; height: 66px; border-radius: 6px; background: var(--chip); object-fit: cover; flex: none; }
+.poster.big { width: 96px; height: 144px; border-radius: 10px; }
+.titlehead { display: flex; gap: 16px; align-items: flex-end; margin-bottom: 14px; }
+.titlehead h2 { font-size: 24px; margin: 0 0 2px; letter-spacing: -.02em; }
+.back { color: var(--accent); text-decoration: none; font-size: 15px; display: inline-block; margin-bottom: 10px; }
+.seg { display: inline-flex; background: var(--chip); border-radius: 9px; padding: 2px; gap: 2px; }
+.seg button { font: inherit; font-size: 14px; font-weight: 600; border: 0; background: none; color: var(--text);
+  padding: 6px 14px; border-radius: 7px; cursor: pointer; }
+.seg button.on { background: var(--card); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+.season-h { display: flex; justify-content: space-between; align-items: center; gap: 10px; cursor: pointer;
+  padding: 12px 0 8px; border-top: 1px solid var(--line); }
+.season-h:first-of-type { border-top: 0; }
+.season-h b { font-size: 17px; }
+.season-h .meta { color: var(--muted); font-size: 13px; }
+.chev { color: var(--muted); transition: transform .2s; display: inline-block; }
+.open .chev { transform: rotate(90deg); }
+.tag { font-size: 12px; padding: 1px 7px; border-radius: 6px; background: var(--chip); color: var(--muted); margin-left: 6px; white-space: nowrap; }
+.tag.ok { color: var(--ok); }
+.sendbar { position: sticky; bottom: 12px; margin-top: 12px; background: var(--card); border: 1px solid var(--line);
+  border-radius: 14px; padding: 12px; box-shadow: 0 6px 24px rgba(0,0,0,.12); }
+.sendbar .row1 { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.sendbar .fit { font-size: 13px; color: var(--muted); margin-top: 4px; }
+.sendbar .fit.bad { color: var(--bad); }
+.btn.primary { background: var(--accent); color: #fff; }
+.btn.primary:disabled { background: var(--chip); color: var(--muted); opacity: 1; }
+.devrow { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 12px 0; border-top: 1px solid var(--line); }
+.devrow:first-child { border-top: 0; }
+.ok1 { color: var(--ok); font-size: 13px; margin-top: 8px; }
+.ok1 a { color: var(--accent); }
 @media (max-width: 420px) {
   .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .stats .stat:last-child { grid-column: span 2; }
@@ -75,8 +112,11 @@ input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--accent); f
 </head>
 <body>
 <main>
-  <header><h1>Devices</h1><div id="alive">Loading…</div></header>
-  <div id="devices"></div>
+  <header>
+    <nav class="tabs"><a href="#/devices" data-tab="devices">Devices</a><a href="#/browse" data-tab="browse">Browse</a></nav>
+    <div id="alive">Loading…</div>
+  </header>
+  <div id="view"></div>
 </main>
 <script>
 "use strict";
@@ -228,12 +268,221 @@ function renderDevice(d) {
 }
 
 function render() {
-  const root = $("#devices");
+  navTabs();
+  if (route().name !== "devices") { tickAlive(); return; }
+  const root = $("#view");
   const focused = document.activeElement && document.activeElement.id;
   if (focused && focused.startsWith("rv-")) return; // don't wipe the reserve box while typing
   root.innerHTML = S.devices.map(renderDevice).join("") ||
     (S.fetchErr ? "" : `<div class="card empty">No devices configured.</div>`);
   tickAlive();
+}
+
+// ---------------------------------------------------------------- routing
+function route() {
+  const h = location.hash.replace(/^#\/?/, "");
+  const [path, qs] = h.split("?");
+  const q = Object.fromEntries(new URLSearchParams(qs || ""));
+  const parts = path.split("/");
+  if (parts[0] === "browse") return { name: "browse", q };
+  if (parts[0] === "title" && parts[1]) return { name: "title", id: parts[1], q };
+  if (parts[0] === "pick") return { name: "pick", q };
+  return { name: "devices", q };
+}
+function navTabs() {
+  const r = route().name, tab = r === "devices" ? "devices" : "browse";
+  document.querySelectorAll(".tabs a").forEach(a => a.classList.toggle("on", a.dataset.tab === tab));
+}
+function show() {
+  const r = route();
+  navTabs();
+  if (r.name === "devices") return render();
+  if (r.name === "browse") return showBrowse(r.q);
+  if (r.name === "title") return showTitle(r.id, r.q);
+  if (r.name === "pick") return showPick(r.q);
+}
+
+// ---------------------------------------------------------------- browse (C4)
+const B = { term: "", results: null, searching: false, err: null, seq: 0, title: null, titleId: null,
+            picked: new Set(), open: new Set(), sendMsg: null, sendErr: null, sending: false };
+const pref = { get dev() { try { return localStorage.getItem("push.dev"); } catch { return null; } },
+               set dev(v) { try { localStorage.setItem("push.dev", v); } catch { } } };
+let searchTimer = null;
+
+function showBrowse(q) {
+  if (q.q != null && q.q !== B.term) { B.term = q.q; doSearch(); }
+  $("#view").innerHTML = `<input class="search" id="q" type="search" placeholder="Search films and series" autocomplete="off" value="${esc(B.term)}">
+    <div id="results"></div>`;
+  const inp = $("#q");
+  inp.addEventListener("input", () => {
+    B.term = inp.value; clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => { history.replaceState(null, "", `#/browse?q=${encodeURIComponent(B.term)}`); doSearch(); }, 250);
+  });
+  if (!B.term) inp.focus();
+  renderResults();
+}
+async function doSearch() {
+  const seq = ++B.seq, term = B.term.trim();
+  if (term.length < 2) { B.results = null; B.err = null; return renderResults(); }
+  B.searching = true; renderResults();
+  try { const r = await api("GET", `/api/search?q=${encodeURIComponent(term)}`); if (seq === B.seq) { B.results = r; B.err = null; } }
+  catch (e) { if (seq === B.seq) B.err = e.message.slice(0, 120); }
+  if (seq === B.seq) { B.searching = false; renderResults(); }
+}
+function renderResults() {
+  const el = $("#results"); if (!el) return;
+  if (B.err) { el.innerHTML = `<div class="err1">Search failed: ${esc(B.err)}</div>`; return; }
+  if (B.searching && !B.results) { el.innerHTML = `<div class="empty">Searching “${esc(B.term)}”…</div>`; return; }
+  if (!B.results) { el.innerHTML = `<div class="empty">Type at least two letters.</div>`; return; }
+  if (!B.results.length) { el.innerHTML = `<div class="empty">Nothing matches “${esc(B.term)}”.</div>`; return; }
+  el.innerHTML = `<div class="card"><ul class="results">${B.results.map(r => `<li><a href="#/title/${r.id}">
+      <img class="poster" loading="lazy" src="/api/image/${r.id}?w=120" alt="" onerror="this.style.visibility='hidden'">
+      <div class="main"><div class="name">${esc(r.name)}</div>
+      <div class="meta">${r.type === "Series" ? "Series" : "Film"}${r.year ? " · " + r.year : ""}${r.type === "Series" && r.count ? ` · ${r.count} season${r.count === 1 ? "" : "s"}` : ""}</div></div>
+      <span class="chev">›</span></a></li>`).join("")}</ul></div>`;
+}
+
+async function showPick(q) {
+  $("#view").innerHTML = `<div class="empty">Finding that in Jellyfin…</div>`;
+  try {
+    const r = await api("GET", `/api/resolve?path=${encodeURIComponent(q.path || "")}`);
+    const qs = new URLSearchParams({ ...(r.season ? { season: r.season } : {}), ...(q.device ? { device: q.device } : {}) });
+    location.replace(`#/title/${r.id}?${qs}`);
+  } catch (e) { $("#view").innerHTML = `<div class="err1">${esc(e.message.slice(0, 160))}</div>`; }
+}
+
+function curDev(q) {
+  const names = S.devices.map(d => d.name);
+  const want = q.device || B.dev || pref.dev;
+  return names.includes(want) ? want : names[names.length - 1] || null;
+}
+
+async function showTitle(id, q) {
+  if (B.titleId !== id) {
+    B.titleId = id; B.title = null; B.picked = new Set(); B.open = new Set(); B.sendMsg = null; B.sendErr = null;
+    if (q.season) B.open.add(q.season);
+    $("#view").innerHTML = `<div class="empty">Loading…</div>`;
+    try { B.title = await api("GET", `/api/title/${id}`); }
+    catch (e) { $("#view").innerHTML = `<a class="back" href="#/browse">‹ Browse</a><div class="err1">${esc(e.message.slice(0, 160))}</div>`; return; }
+    if (B.title.seasons && !B.open.size) {
+      // open the first season with something unwatched, else the last one
+      const s = B.title.seasons.find(s => s.episodes.some(e => !e.played)) || B.title.seasons[B.title.seasons.length - 1];
+      if (s) B.open.add(s.id);
+    }
+  }
+  if (q.device) B.dev = q.device;
+  if (!S.devices.length) await refresh();
+  renderTitle();
+}
+
+async function reloadTitle() {
+  try { B.title = await api("GET", `/api/title/${B.titleId}`); } catch { }
+  renderTitle();
+}
+
+function fitLine(dev, add) {
+  const d = S.devices.find(x => x.name === dev);
+  if (!d) return { ok: null, text: "" };
+  if (d.free == null) return { ok: null, text: `${esc(d.label)}: free space unknown` };
+  const usable = d.free - d.pending - d.reserve;
+  const after = d.free - d.pending - add;
+  if (add > usable) return { ok: false, text: `Doesn't fit on ${esc(d.label)}: needs ${gb(add)}, ${gb(Math.max(0, usable))} usable (${gb(d.reserve)} kept free)` };
+  return { ok: true, text: `${esc(d.label)}: ${gb(d.free - d.pending)} free → ${gb(after)} after` };
+}
+
+function renderTitle() {
+  if (route().name !== "title") return;
+  const t = B.title; if (!t) return;
+  const dev = curDev(route().q);
+  const d = S.devices.find(x => x.name === dev);
+  const label = d ? d.label : dev;
+  const seg = `<div class="seg">${S.devices.map(x => `<button data-act="dev" data-dev="${esc(x.name)}" class="${x.name === dev ? "on" : ""}">${esc(x.label)}</button>`).join("")}</div>`;
+  const head = `<a class="back" href="#/browse">‹ Browse</a>
+    <div class="titlehead"><img class="poster big" src="/api/image/${t.id}?w=300" alt="" onerror="this.style.visibility='hidden'">
+      <div><h2>${esc(t.name)}</h2><div class="meta" style="color:var(--muted)">${t.type === "Series" ? "Series" : "Film"}${t.year ? " · " + t.year : ""}</div>
+      <div style="margin-top:10px">${seg}</div></div></div>`;
+  const msg = (B.sendMsg ? `<div class="ok1">${B.sendMsg} · <a href="#/devices">See progress</a></div>` : "") +
+              (B.sendErr ? `<div class="err1">${esc(B.sendErr)}</div>` : "");
+
+  if (t.type === "Movie") {
+    const f = t.file;
+    const rows = S.devices.map(x => {
+      const on = f.on[x.name], fl = fitLine(x.name, f.size);
+      const right = !f.path ? `<span class="tag">not in library</span>`
+        : on ? `<span class="tag ok">On ${esc(x.label)}</span>`
+        : `<button class="btn primary" data-act="send-film" data-dev="${esc(x.name)}" ${fl.ok === false || B.sending ? "disabled" : ""}>Send</button>`;
+      return `<div class="devrow"><div><b>${esc(x.label)}</b><div class="meta" style="color:${fl.ok === false ? "var(--bad)" : "var(--muted)"};font-size:13px">${on ? "Already there" : fl.text}</div></div>${right}</div>`;
+    }).join("");
+    $("#view").innerHTML = head.replace(seg, "") + `<div class="card"><div class="meta" style="color:var(--muted)">${gb(f.size)}${f.played ? " · watched" : ""}</div>${rows}${msg}</div>`;
+    return;
+  }
+
+  const eps = t.seasons.flatMap(s => s.episodes);
+  const picked = eps.filter(e => B.picked.has(e.id) && e.path && !e.on[dev]);
+  const add = picked.reduce((a, e) => a + e.size, 0);
+  const fl = fitLine(dev, add);
+  const seasons = t.seasons.map(s => {
+    const open = B.open.has(s.id);
+    const avail = s.episodes.filter(e => e.path && !e.on[dev]);
+    const onDev = s.episodes.filter(e => e.on[dev]).length;
+    const nPick = avail.filter(e => B.picked.has(e.id)).length;
+    const unw = avail.filter(e => !e.played);
+    const meta = [`${s.episodes.length} ep`, onDev ? `${onDev} on ${esc(label)}` : "", nPick ? `${nPick} picked` : ""].filter(Boolean).join(" · ");
+    const list = !open ? "" : `<div style="display:flex;gap:14px;margin:2px 0 6px">
+        ${unw.length ? `<button class="linkbtn" style="font-size:14px" data-act="pick-unwatched" data-season="${s.id}">Pick unwatched (${unw.length})</button>` : ""}
+        ${avail.length ? `<button class="linkbtn" style="font-size:14px" data-act="pick-all" data-season="${s.id}">${nPick === avail.length ? "Clear" : "Pick all"}</button>` : ""}
+      </div><ul>${s.episodes.map(e => {
+        const on = e.on[dev], dis = on || !e.path;
+        return `<li><input type="checkbox" data-act="pick" data-ep="${e.id}" ${on || B.picked.has(e.id) ? "checked" : ""} ${dis ? "disabled" : ""} aria-label="${esc(e.name)}">
+          <div class="main"><div class="name">${e.index != null ? `E${String(e.index).padStart(2, "0")} · ` : ""}${esc(e.name)}</div>
+          <div class="meta">${e.path ? gb(e.size) : "not in library"}${e.played ? " · watched" : ""}${on ? `<span class="tag ok">On ${esc(label)}</span>` : ""}</div></div></li>`;
+      }).join("")}</ul>`;
+    return `<div class="${open ? "open" : ""}"><div class="season-h" data-act="season" data-season="${s.id}"><div><b>${esc(s.name)}</b><div class="meta">${meta}</div></div><span class="chev">›</span></div>${list}</div>`;
+  }).join("");
+  const bar = `<div class="sendbar"><div class="row1"><span>${picked.length ? `${picked.length} episode${picked.length === 1 ? "" : "s"} · ${gb(add)}` : "Pick episodes"}</span>
+      <button class="btn primary" data-act="send-eps" ${!picked.length || fl.ok === false || B.sending ? "disabled" : ""}>${B.sending ? "Sending…" : `Send to ${esc(label)}`}</button></div>
+      <div class="fit ${fl.ok === false ? "bad" : ""}">${fl.text}</div>${msg}</div>`;
+  const y = window.scrollY;
+  $("#view").innerHTML = head + `<div class="card">${seasons}</div>` + bar;
+  window.scrollTo(0, y);
+}
+
+async function sendPaths(dev, paths, what) {
+  const d = S.devices.find(x => x.name === dev);
+  B.sending = true; B.sendErr = null; B.sendMsg = null; renderTitle();
+  try {
+    const r = await api("POST", "/api/send", { device: dev, paths });
+    const n = r.results.filter(x => x.status === "sent").length;
+    B.sendMsg = `Sent ${what(n)} to ${esc(d ? d.label : dev)}`;
+    B.picked = new Set();
+  } catch (e) { B.sendErr = e.message.slice(0, 160); }
+  B.sending = false;
+  await refresh();
+  await reloadTitle();
+}
+
+function browseClick(t) {
+  const { act } = t.dataset;
+  const t2 = B.title;
+  if (act === "dev") { B.dev = pref.dev = t.dataset.dev; B.sendMsg = null; renderTitle(); return true; }
+  if (act === "season") { const id = t.dataset.season; B.open.has(id) ? B.open.delete(id) : B.open.add(id); renderTitle(); return true; }
+  if (!t2) return false;
+  const dev = curDev(route().q);
+  const season = id => t2.seasons.find(s => s.id === id);
+  if (act === "pick") { t.checked ? B.picked.add(t.dataset.ep) : B.picked.delete(t.dataset.ep); renderTitle(); return true; }
+  if (act === "pick-unwatched" || act === "pick-all") {
+    const avail = season(t.dataset.season).episodes.filter(e => e.path && !e.on[dev]);
+    const set = act === "pick-unwatched" ? avail.filter(e => !e.played) : avail;
+    const all = set.every(e => B.picked.has(e.id));
+    set.forEach(e => all && act === "pick-all" ? B.picked.delete(e.id) : B.picked.add(e.id));
+    renderTitle(); return true;
+  }
+  if (act === "send-eps") {
+    const eps = t2.seasons.flatMap(s => s.episodes).filter(e => B.picked.has(e.id) && e.path && !e.on[dev]);
+    sendPaths(dev, eps.map(e => e.path), n => `${n} episode${n === 1 ? "" : "s"}`); return true;
+  }
+  if (act === "send-film") { sendPaths(t.dataset.dev, [t2.file.path], () => esc(t2.name)); return true; }
+  return false;
 }
 
 let confirmTimer = null;
@@ -262,6 +511,7 @@ async function removePaths(dev, paths) {
 document.addEventListener("click", async ev => {
   const t = ev.target.closest("[data-act]");
   if (!t) return;
+  if (route().name !== "devices") { browseClick(t); return; }
   const { act, dev, path } = t.dataset;
   if (act === "select") {
     const sel = S.selected[dev] = S.selected[dev] || new Set();
@@ -291,6 +541,8 @@ document.addEventListener("keydown", ev => {
 });
 document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
 setInterval(tickAlive, 1000);
+window.addEventListener("hashchange", show);
+show();
 loop();
 </script>
 </body>

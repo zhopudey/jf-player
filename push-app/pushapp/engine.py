@@ -45,6 +45,9 @@ def fits(free: int, pending: int, size: int, reserve: int) -> bool:
 class Item:
     id: str
     name: str
+    type: str = "Movie"
+    series_id: str | None = None
+    season_id: str | None = None
 
 
 @dataclass
