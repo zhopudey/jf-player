@@ -95,6 +95,12 @@ is checked before a send is accepted. `push.rohanfk.in` shows what's on each dev
       Devices page, arrives on the locked tab, and the upstream-sync diff for the button is new files plus ≤4 inserted lines.
 
 ## E. Moonfin adopts pushed files
+**Status 2026-12-06:** E1 + E2 coded on branch `push-adopt` (from `upstream-3.1`, commit `188db2dc3`) and released as
+`v3.1.1-30000173` (same signing cert, versionCode 30000173). Pushed files become download rows with source `push`;
+`_deleteStoredFile` never deletes a push file. Scans on account ready + app resume + "Scan now" (Settings → Downloads →
+Push folder). Interim manifest writer: `push-app/write_manifest.py <device>` (C1 replaces it); Jellyfin key `push`.
+Analyzer: info lints only; manifest unit test passes. Nothing ticked until it works on the devices. ⚠️ Installing
+30000173 on the tab is also jf-player PLAN 6.5 (first 3.1-based install over the old fork): check downloads survive.
 - [ ] **E1 All files access + folder setting.** Done = Moonfin can list `push/<device>/` on the tab after one permission prompt.
 - [ ] **E2 Adopt from the manifest.** Moonfin scans `.jfpush.json` on start and on every Wi-Fi connect, and registers each
       file in the existing download store, so `OfflineFirstStreamResolver` and `SyncService` work unchanged. Files that
