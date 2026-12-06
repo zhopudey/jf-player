@@ -8,6 +8,19 @@ New discoveries go into this list, or are named as a blocker on an item. Copy th
 locked and Moonfin closed, the files arrive. Moonfin plays them as downloads and syncs progress to Jellyfin. Free space
 is checked before a send is accepted. `push.rohanfk.in` shows what's on each device, the progress, and Remove.
 
+## Handover (2026-12-06 19:30) — start here next session
+- **Done:** A1 Syncthing on `.40`, A2 hardlinks, both devices connected (folder IDs: phone `md9n2-olhrp`, tab `u554i-2u8xk`);
+  tab passed 1 h and full-day locked tests (60–80 MB/s); E1 + most of E2 on the tab via release `v3.1.1-30000173`
+  (branch `push-adopt`, local worktree `/home/rohan/jf-push`); PLAN 0.4 + 6.5 ticked.
+- **Running unattended:** overnight drops 2026-12-07 03:00 phone (Rushmore) and 03:05 tab (The Insider), jobs on `.40`
+  (`/mnt/cache/appdata/syncthing/a4.sh`, logs `/mnt/user/data/push/a4_<dev>.log`). Morning: read both logs, then run
+  `push-app/write_manifest.py phone` and `… tab` so Moonfin picks them up.
+- **Open with Rohan:** Receive Only + 10 GB min-free on both device folders (never confirmed; A3/A6); HA app on phone + tab (B1);
+  battery reminder automation offered, not answered.
+- **Next build:** C1 push app engine (also: trigger a Syncthing scan of the new path right after linking, the NAS
+  hash-scan costs ~65 s per 5 GB), C2 API, C3 Devices page, then E3, then hand D to the cinephage session.
+- Phone not yet on 30000173 (only the tab is).
+
 ## The pieces
 | piece | does | built by | lives in |
 |---|---|---|---|
