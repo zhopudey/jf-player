@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Push devices</title>
+<style>
+:root {
+  --bg: #f5f5f7; --card: #fff; --text: #1d1d1f; --muted: #6e6e73; --line: #e5e5ea;
+  --accent: #0071e3; --ok: #248a3d; --warn: #b25000; --bad: #d70015; --bar: #e8e8ed;
+  --chip: #f0f0f3;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #000; --card: #1c1c1e; --text: #f5f5f7; --muted: #98989d; --line: #2c2c2e;
+    --accent: #2997ff; --ok: #30d158; --warn: #ff9f0a; --bad: #ff453a; --bar: #2c2c2e; --chip: #2c2c2e; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text);
+  font: 15px/1.4 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased; }
+main { max-width: 760px; margin: 0 auto; padding: 20px 16px 96px; }
+header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 4px 0 16px; }
+h1 { font-size: 28px; font-weight: 700; letter-spacing: -.02em; margin: 0; }
+#alive { color: var(--muted); font-size: 13px; white-space: nowrap; }
+#alive.err { color: var(--bad); }
+.card { background: var(--card); border-radius: 16px; padding: 16px; margin-bottom: 16px; }
+.head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.head h2 { font-size: 20px; margin: 0; letter-spacing: -.01em; }
+.dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; background: var(--muted); }
+.dot.on { background: var(--ok); }
+.conn { color: var(--muted); font-size: 13px; white-space: nowrap; }
+.stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 14px 0 4px; }
+.stat { background: var(--chip); border-radius: 10px; padding: 8px 10px; min-width: 0; }
+.stat b { display: block; font-size: 17px; font-weight: 600; }
+.stat span { color: var(--muted); font-size: 12px; display: block; overflow: hidden; text-overflow: ellipsis; }
+.linkbtn { background: none; border: 0; color: var(--accent); font: inherit; font-size: 12px; padding: 0; cursor: pointer; }
+.reserve-edit { display: flex; gap: 6px; align-items: center; margin-top: 4px; }
+.reserve-edit input { width: 56px; font: inherit; font-size: 14px; padding: 3px 6px; border-radius: 6px;
+  border: 1px solid var(--line); background: var(--card); color: var(--text); }
+.section { margin-top: 14px; }
+.section h3 { font-size: 13px; font-weight: 600; color: var(--muted); text-transform: uppercase;
+  letter-spacing: .04em; margin: 0 0 6px; display: flex; justify-content: space-between; gap: 8px; }
+.section h3 .sub { text-transform: none; letter-spacing: 0; font-weight: 400; text-align: right; }
+.banner { border-radius: 10px; padding: 8px 10px; font-size: 13px; margin: 8px 0; }
+.banner.warn { background: color-mix(in srgb, var(--warn) 14%, transparent); color: var(--warn); }
+.banner.info { background: var(--chip); color: var(--muted); }
+ul { list-style: none; margin: 0; padding: 0; }
+li { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); min-height: 48px; }
+li:first-child { border-top: 0; }
+li .main { flex: 1; min-width: 0; }
+li .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+li .meta { color: var(--muted); font-size: 13px; }
+li.gone .name { color: var(--muted); text-decoration: line-through; }
+li.gone .meta { color: var(--ok); }
+.prog { height: 4px; background: var(--bar); border-radius: 2px; margin-top: 6px; overflow: hidden; }
+.prog i { display: block; height: 100%; background: var(--accent); border-radius: 2px; transition: width .6s; }
+.prog.indet i { width: 30%; animation: slide 1.4s ease-in-out infinite; }
+@keyframes slide { from { margin-left: -30%; } to { margin-left: 100%; } }
+input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--accent); flex: none; margin: 0; }
+.btn { font: inherit; font-size: 14px; border: 0; border-radius: 980px; padding: 6px 14px; cursor: pointer;
+  background: var(--chip); color: var(--bad); white-space: nowrap; flex: none; }
+.btn.confirm { background: var(--bad); color: #fff; }
+.btn:disabled { opacity: .5; cursor: default; }
+.empty { color: var(--muted); font-size: 14px; padding: 6px 0; }
+.err1 { color: var(--bad); font-size: 13px; margin-top: 8px; }
+.selbar { position: sticky; bottom: 12px; margin-top: 12px; background: var(--card); border: 1px solid var(--line);
+  border-radius: 14px; padding: 10px 12px; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  box-shadow: 0 6px 24px rgba(0,0,0,.12); }
+.selbar .linkbtn { font-size: 14px; }
+@media (max-width: 420px) {
+  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .stats .stat:last-child { grid-column: span 2; }
+}
+</style>
+</head>
+<body>
+<main>
+  <header><h1>Devices</h1><div id="alive">Loading…</div></header>
+  <div id="devices"></div>
+</main>
+<script>
+"use strict";
+const $ = (s, el = document) => el.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const GBy = 1024 ** 3;
+const gb = b => b == null ? "—" : b >= 100 * GBy ? `${Math.round(b / GBy)} GB` : b >= GBy ? `${(b / GBy).toFixed(1)} GB`
+  : `${Math.max(0, Math.round(b / 1024 ** 2))} MB`;
+const dur = s => s < 60 ? `${Math.round(s)} s` : s < 3600 ? `${Math.round(s / 60)} min` : s < 172800 ? `${Math.round(s / 3600)} h` : `${Math.round(s / 86400)} days`;
+const ago = iso => { if (!iso) return "never"; const s = (Date.now() - Date.parse(iso)) / 1000; return s < 90 ? "just now" : `${dur(s)} ago`; };
+
+const MB = 1024 ** 2;
+const owed = d => d.pending >= MB;   // ignore the manifest's few bytes
+const S = { rmSize: {}, devices: [], items: {}, selected: {}, removing: {}, gone: {}, confirm: null, errors: {},
+            editReserve: null, lastOk: 0, fetchErr: null, inflight: false };
+
+async function api(method, path, body) {
+  const r = await fetch(path, { method, headers: body ? { "Content-Type": "application/json" } : {},
+    body: body ? JSON.stringify(body) : undefined });
+  let j = null; try { j = await r.json(); } catch { }
+  if (!r.ok) throw new Error(j && j.error ? j.error : `${r.status} ${r.statusText}`);
+  return j;
+}
+
+async function refresh() {
+  if (S.inflight) return;
+  S.inflight = true;
+  try {
+    const devs = await api("GET", "/api/devices");
+    const lists = await Promise.all(devs.map(d => api("GET", `/api/items?device=${encodeURIComponent(d.name)}`)));
+    const now = Date.now();
+    devs.forEach((d, i) => {
+      const prev = S.items[d.name] || [];
+      const next = lists[i];
+      const here = new Set(next.map(x => x.path));
+      // a title we were removing has left the list: the device has deleted it
+      const g = S.gone[d.name] = S.gone[d.name] || {};
+      for (const p of prev) if ((p.state === "removing" || (S.removing[d.name] || {})[p.path]) && !here.has(p.path))
+        g[p.path] = { name: p.name, size: (S.rmSize[d.name] || {})[p.path] || p.size, until: now + 8000 };
+      for (const k in g) if (g[k].until < now || here.has(k)) delete g[k];
+      const rm = S.removing[d.name] || {};
+      for (const k in rm) if (!here.has(k) || next.find(x => x.path === k)?.state === "removing") delete rm[k];
+      const sel = S.selected[d.name];
+      if (sel) for (const k of [...sel]) if (!here.has(k)) sel.delete(k);
+      S.items[d.name] = next;
+    });
+    S.devices = devs; S.lastOk = now; S.fetchErr = null;
+  } catch (e) {
+    S.fetchErr = e.message.split("\n")[0].slice(0, 100);
+  } finally { S.inflight = false; }
+  render();
+}
+
+function busy() {
+  return S.devices.some(owed) ||
+    Object.values(S.items).some(l => l.some(x => x.state !== "on device")) ||
+    Object.values(S.gone).some(g => Object.keys(g).length);
+}
+function loop() { refresh().finally(() => setTimeout(loop, busy() ? 2500 : 8000)); }
+
+function tickAlive() {
+  const el = $("#alive");
+  if (S.fetchErr) { el.className = "err"; el.textContent = `Can't reach the push app: ${S.fetchErr}. Retrying…`; return; }
+  el.className = "";
+  if (!S.lastOk) return;
+  const s = Math.round((Date.now() - S.lastOk) / 1000);
+  const sending = S.devices.filter(owed).length;
+  el.textContent = (sending ? "Sending · " : "") + (s < 3 ? "Updated just now" : `Updated ${s} s ago`);
+}
+
+function stateLine(x, d) {
+  if (x.state === "preparing") return { meta: `Preparing on NAS · ${gb(x.size)}`, prog: "indet" };
+  if (x.state === "removing") return { meta: d.connected ? "Removing from device…" : `Removing — waits for ${esc(d.label)} to connect` };
+  if (x.state === "syncing") {
+    if (!d.connected) return { meta: `Waiting for ${esc(d.label)} · ${gb(x.size)}` };
+    if (x.pct != null) return { meta: `Sending ${x.pct} % · ${gb(x.size)}`, prog: x.pct };
+    return { meta: `Queued · ${gb(x.size)}`, prog: d.rate > 0 ? "indet" : null };
+  }
+  return { meta: gb(x.size) };
+}
+
+function renderDevice(d) {
+  const items = S.items[d.name] || [];
+  const queue = items.filter(x => x.state !== "on device");
+  const onDev = items.filter(x => x.state === "on device").sort((a, b) => a.name.localeCompare(b.name));
+  const sel = S.selected[d.name] = S.selected[d.name] || new Set();
+  const rm = S.removing[d.name] || {};
+  const gone = Object.entries(S.gone[d.name] || {});
+
+  const conn = d.connected ? `<span class="dot on"></span>Connected` : `<span class="dot"></span>Last seen ${ago(d.last_seen)}`;
+  let free;
+  if (d.free != null) free = `<b>${gb(d.free)}</b><span>free · ${d.free_age_s != null ? dur(d.free_age_s) + " ago" : ""}</span>`;
+  else free = `<b>—</b><span title="${esc(d.free_note || "")}">${esc(d.free_note ? (d.free_age_s == null ? "free: HA app not set up" : "free: " + d.free_note.replace("free space ", "")) : "free unknown")}</span>`;
+  const resv = S.editReserve === d.name
+    ? `<div class="reserve-edit"><input type="number" min="0" max="500" step="1" value="${Math.round(d.reserve / GBy)}" id="rv-${esc(d.name)}"> GB
+         <button class="linkbtn" data-act="save-reserve" data-dev="${esc(d.name)}">Save</button></div>`
+    : `<b>${gb(d.reserve)}</b><span>kept free · <button class="linkbtn" data-act="edit-reserve" data-dev="${esc(d.name)}">change</button></span>`;
+
+  let queueHtml = "";
+  if (queue.length) {
+    let sub = "";
+    const nrm = queue.filter(x => x.state === "removing").length;
+    if (!owed(d) && nrm) sub = `removing ${nrm} title${nrm === 1 ? "" : "s"}`;
+    if (owed(d)) {
+      sub = !d.connected ? `${gb(d.pending)} waiting for ${esc(d.label)}`
+        : d.rate > 0 ? `${gb(d.pending)} left · ${gb(d.rate)}/s${d.eta_s ? ` · about ${dur(d.eta_s)}` : ""}`
+        : `${gb(d.pending)} left · starting…`;
+    }
+    queueHtml = `<div class="section"><h3>Queue <span class="sub">${sub}</span></h3>
+      ${d.stalled ? `<div class="banner warn">Stalled: ${esc(d.label)} is connected but nothing has moved for 5 min.</div>` : ""}
+      <ul>${queue.map(x => { const st = stateLine(x, d);
+        const prog = st.prog == null ? "" : st.prog === "indet" ? `<div class="prog indet"><i></i></div>` : `<div class="prog"><i style="width:${st.prog}%"></i></div>`;
+        return `<li><div class="main"><div class="name">${esc(x.name)}</div><div class="meta">${st.meta}</div>${prog}</div></li>`; }).join("")}</ul></div>`;
+  }
+
+  const rows = onDev.map(x => {
+    const removing = rm[x.path];
+    const conf = S.confirm === `${d.name}|${x.path}`;
+    return `<li>
+      <input type="checkbox" data-act="select" data-dev="${esc(d.name)}" data-path="${esc(x.path)}" ${sel.has(x.path) ? "checked" : ""} ${removing ? "disabled" : ""} aria-label="Select ${esc(x.name)}">
+      <div class="main"><div class="name">${esc(x.name)}</div><div class="meta">${removing ? "Removing…" : gb(x.size)}</div></div>
+      <button class="btn ${conf ? "confirm" : ""}" data-act="remove" data-dev="${esc(d.name)}" data-path="${esc(x.path)}" ${removing ? "disabled" : ""}>${removing ? "Removing…" : conf ? "Remove?" : "Remove"}</button>
+    </li>`; }).join("") + gone.map(([p, g]) =>
+      `<li class="gone"><div class="main"><div class="name">${esc(g.name)}</div><div class="meta">Gone from ${esc(d.label)}${g.size ? ` · ${gb(g.size)} freed` : ""}</div></div></li>`).join("");
+
+  let selbar = "";
+  if (sel.size) {
+    const bytes = onDev.filter(x => sel.has(x.path)).reduce((a, x) => a + x.size, 0);
+    const conf = S.confirm === `${d.name}|*`;
+    selbar = `<div class="selbar"><button class="linkbtn" data-act="clear" data-dev="${esc(d.name)}">Clear</button>
+      <span>${sel.size} selected · ${gb(bytes)}</span>
+      <button class="btn ${conf ? "confirm" : ""}" data-act="remove-sel" data-dev="${esc(d.name)}">${conf ? `Remove ${sel.size}?` : "Remove"}</button></div>`;
+  }
+
+  return `<section class="card" id="dev-${esc(d.name)}">
+    <div class="head"><h2>${esc(d.label)}</h2><div class="conn">${conn}</div></div>
+    <div class="stats">
+      <div class="stat">${free}</div>
+      <div class="stat"><b>${gb(d.on_device)}</b><span>on device · ${d.titles} title${d.titles === 1 ? "" : "s"}</span></div>
+      <div class="stat">${resv}</div>
+    </div>
+    ${queueHtml}
+    <div class="section"><h3>On ${esc(d.label)}</h3>
+      ${rows ? `<ul>${rows}</ul>` : `<div class="empty">Nothing pushed yet.</div>`}
+    </div>
+    ${S.errors[d.name] ? `<div class="err1">${esc(S.errors[d.name])}</div>` : ""}
+    ${selbar}
+  </section>`;
+}
+
+function render() {
+  const root = $("#devices");
+  const focused = document.activeElement && document.activeElement.id;
+  if (focused && focused.startsWith("rv-")) return; // don't wipe the reserve box while typing
+  root.innerHTML = S.devices.map(renderDevice).join("") ||
+    (S.fetchErr ? "" : `<div class="card empty">No devices configured.</div>`);
+  tickAlive();
+}
+
+let confirmTimer = null;
+function armConfirm(key) {
+  S.confirm = key; clearTimeout(confirmTimer);
+  confirmTimer = setTimeout(() => { S.confirm = null; render(); }, 4000);
+  render();
+}
+
+async function removePaths(dev, paths) {
+  const rm = S.removing[dev] = S.removing[dev] || {};
+  const list = S.items[dev] || [];
+  const rs = S.rmSize[dev] = S.rmSize[dev] || {};
+  for (const p of paths) rm[p] = rs[p] = (list.find(x => x.path === p) || {}).size || 0;
+  S.confirm = null; S.errors[dev] = null; render();
+  try {
+    await api("POST", "/api/remove", { device: dev, paths });
+    (S.selected[dev] || new Set()).clear();
+  } catch (e) {
+    for (const p of paths) delete rm[p];
+    S.errors[dev] = `Remove failed: ${e.message.slice(0, 120)}`;
+  }
+  refresh();
+}
+
+document.addEventListener("click", async ev => {
+  const t = ev.target.closest("[data-act]");
+  if (!t) return;
+  const { act, dev, path } = t.dataset;
+  if (act === "select") {
+    const sel = S.selected[dev] = S.selected[dev] || new Set();
+    t.checked ? sel.add(path) : sel.delete(path);
+    render();
+  } else if (act === "clear") { S.selected[dev].clear(); render(); }
+  else if (act === "remove") {
+    const key = `${dev}|${path}`;
+    if (S.confirm !== key) return armConfirm(key);
+    removePaths(dev, [path]);
+  } else if (act === "remove-sel") {
+    const key = `${dev}|*`;
+    if (S.confirm !== key) return armConfirm(key);
+    removePaths(dev, [...S.selected[dev]]);
+  } else if (act === "edit-reserve") { S.editReserve = dev; render(); $(`#rv-${CSS.escape(dev)}`)?.focus(); }
+  else if (act === "save-reserve") {
+    const v = parseFloat($(`#rv-${CSS.escape(dev)}`).value);
+    S.editReserve = null; document.activeElement.blur();
+    try { await api("PUT", `/api/devices/${encodeURIComponent(dev)}`, { reserve_gb: v }); S.errors[dev] = null; }
+    catch (e) { S.errors[dev] = e.message.slice(0, 120); }
+    refresh();
+  }
+});
+document.addEventListener("keydown", ev => {
+  if (ev.key === "Enter" && ev.target.id && ev.target.id.startsWith("rv-"))
+    $(`[data-act=save-reserve][data-dev="${ev.target.id.slice(3)}"]`)?.click();
+});
+document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
+setInterval(tickAlive, 1000);
+loop();
+</script>
+</body>
+</html>

@@ -22,7 +22,7 @@ from collections import deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from .clients import HomeAssistant, Jellyfin, Syncthing
-from .engine import GB, MANIFEST, Engine, PushError, fits
+from .engine import GB, VIDEO, Engine, PushError, fits
 
 STALL_S = 300      # connected, bytes owed, nothing moved for 5 min
 SAMPLE_S = 10
@@ -44,6 +44,7 @@ class App:
         self.moved_at = {d: time.time() for d in self.devices}
         self.conn: dict = {}
         self.lock = threading.Lock()
+        self.removed_names: dict[str, str] = {}  # rel → title, so "removing…" rows keep their name
 
     # ---- settings that the Devices page can change -----------------------------------------
     def _load_state(self) -> dict:
@@ -137,7 +138,7 @@ class App:
             "reserve": self.reserve(dev),
             "pending": pending,
             "on_device": sum(i.get("size", 0) for i in items if i["path"] not in need),
-            "titles": len(items),
+            "titles": sum(1 for i in items if i["path"] not in need),
             "rate": int(rate),
             "eta_s": int(pending / rate) if rate > 0 and pending else None,
             "stalled": stalled,
@@ -175,10 +176,15 @@ class App:
         if d is None:
             raise PushError(f"unknown device '{dev}'")
         manifest = {i["path"]: i for i in self.eng.read_manifest(dev).get("items", [])}
-        need = {f["name"]: f for f in self.st.remote_need(d["folder"], d["id"]) if not f.get("deleted")}
-        scanned = self.st.local_names(d["folder"])
+        need_all = {f["name"]: f for f in self.st.remote_need(d["folder"], d["id"])}
+        need = {k: f for k, f in need_all.items() if not f.get("deleted")}
         pending = self.st.need_bytes(d["folder"], d["id"])
         rels = self.eng.pushed(dev)
+        try:
+            scanned = self.st.local_names(d["folder"])
+        except Exception:
+            # Syncthing 2.1.7's browse returns 500 while a new folder is mid-scan; ask per file instead
+            scanned = {r for r in rels if r in need or self.st.has_file(d["folder"], r)}
         needed = [r for r in rels if r in need]
         out = []
         for rel in rels:
@@ -197,7 +203,18 @@ class App:
             else:
                 row["state"] = "on device"
             out.append(row)
+        # Unlinked here but not yet deleted on the device (it may be asleep or offline).
+        for name, f in need_all.items():
+            if f.get("deleted") and name.lower().endswith(VIDEO) and name not in rels:
+                out.append({"path": name, "name": self.removed_names.get(name, os.path.basename(name)),
+                            "itemId": None, "size": 0, "state": "removing"})
         return out
+
+    def note_removed(self, dev: str, rels: list[str]) -> None:
+        names = {i["path"]: i.get("name") for i in self.eng.read_manifest(dev).get("items", [])}
+        for r in rels:
+            if names.get(r):
+                self.removed_names[r] = names[r]
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -213,6 +230,16 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(data)))
         self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(data)
+
+    def _static(self, name: str, ctype: str) -> None:
+        with open(os.path.join(os.path.dirname(__file__), "static", name), "rb") as f:
+            data = f.read()
+        self.send_response(200)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-cache")
         self.end_headers()
         self.wfile.write(data)
 
@@ -239,6 +266,8 @@ class Handler(BaseHTTPRequestHandler):
         q = dict(urllib.parse.parse_qsl(url.query))
         a, path = self.app, url.path.rstrip("/") or "/"
         try:
+            if method == "GET" and path == "/":
+                return self._static("index.html", "text/html; charset=utf-8")
             if method == "GET" and path == "/api/health":
                 return self._send(200, {"ok": True})
             if method == "GET" and path == "/api/devices":
@@ -264,6 +293,7 @@ class Handler(BaseHTTPRequestHandler):
                     res = a.eng.send(dev, rels)
                 else:
                     rels = a.eng.expand(self._paths(b), device=dev)
+                    a.note_removed(dev, rels)
                     res = a.eng.remove(dev, rels)
                 return self._send(200, {"results": [r.__dict__ for r in res],
                                         "unknown": getattr(a.eng, "unknown", [])})

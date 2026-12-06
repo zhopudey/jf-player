@@ -20,7 +20,8 @@ is checked before a send is accepted. `push.rohanfk.in` shows what's on each dev
 - **C1 done 2026-12-06 19:40** (engine + CLI, real send/remove on the tab passed; see C1). The A4 overnight drops use
   the old `movies/<folder>` layout, so the morning step still needs `write_manifest.py` (delete it once those are adopted).
 - **C2 done 2026-12-06 20:00:** API live at `http://10.0.10.40:8097` (container `push`; see C2).
-- **Next build:** C3 Devices page (served by the same container), then E3, then hand D to the cinephage session
+- **C3 built 2026-12-06 20:40** (page at `http://10.0.10.40:8097/`); open: one run with the tab confirmed locked.
+- **Next build:** C4 browse + episode picker, then E3, then hand D to the cinephage session
   (D-1 can go now: C2 is live). Free space for the fit rule waits on B1/B2 (HA app + token); add `"ha": {url, token}`
   and per-device `"free_sensor"` to `/mnt/cache/appdata/push/config.json`, then verify the sensor parser.
 - Phone not yet on 30000173 (only the tab is).
@@ -109,7 +110,14 @@ is checked before a send is accepted. `push.rohanfk.in` shows what's on each dev
       `POST /api/check {paths[]}` → per device: size, fits, already on device ·
       `POST /api/send {device, paths[]}` · `POST /api/remove {device, paths[]}` · `GET /api/items?device=` (per-item state
       *queued → syncing x % → on device*). Done = each endpoint exercised with curl against real library files.
-- [ ] **C3 Devices page.** One block per device: connected / last seen (`/rest/system/connections`), free space and its
+- [ ] **C3 Devices page.** *(2026-12-06 20:40: built — `pushapp/static/index.html` at `http://10.0.10.40:8097/`, LAN only
+      until C6. Live test via headless Chromium (`push-app/tools/live.py`): two episodes queued → "3.5 GB left ·
+      starting…" → rate + ETA climbing to ~100 MB/s → on Tab in ~45 s; multi-select remove of 3 → "Removing from
+      device…" → "Gone from Tab · 1.7 GB freed" in ~10 s. Phone width 412 px: no horizontal scroll, no JS errors.
+      Screenshots in `/projects/jf-player/push/`. Fixed on the way: Syncthing 2.1.7's `db/browse` 500s while a new
+      folder is mid-scan (fallback: per-file `db/file`). "Preparing on NAS" lasted under one 2.5 s poll, never seen.
+      **Not ticked:** (1) the locked-tab half — I can't tell whether the tab was locked during the test; (2) "freed
+      space shows" as device free space needs B1/B2; the page shows freed size per title meanwhile.)* One block per device: connected / last seen (`/rest/system/connections`), free space and its
       age, total on device, and the queue with per-item state, rate and ETA. A stall is flagged when the device is
       connected but nothing moves for 5 min. Everything on the device is listed, with Remove per item and multi-select,
       shown as *removing… → gone*. Every error is one short line. Done = progress visibly moves while the tab is locked;

@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import threading
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 
@@ -115,6 +116,17 @@ class Syncthing:
                     out.add(p)
         walk(tree, f"{prefix}/" if prefix else "")
         return out
+
+    def has_file(self, folder: str, name: str) -> bool:
+        """Is this path in the NAS index yet? (404 until the scan has reached it)"""
+        q = urllib.parse.urlencode({"folder": folder, "file": name})
+        try:
+            _get(f"{self.url}/rest/db/file?{q}", self.h, timeout=10)
+            return True
+        except urllib.error.HTTPError as e:
+            if e.code == 404:
+                return False
+            raise
 
     def need_bytes(self, folder: str, device_id: str) -> int:
         """Bytes Syncthing still has to send this device: the `pending` term of the fit rule."""
