@@ -23,7 +23,7 @@ into a separate list.
       secrets store, never in this repo. *(2026-11-16)*
 - [x] **0.3 Build checkout clean.** Done = the build box's checkout is on `origin/main` with no
       stray changes. *(2026-11-16; the two Aug 2026 stashes are kept, not dropped.)*
-- [ ] **0.4 A release APK installs over the existing app on the tab.** Done = the tab updates in
+- [x] **0.4 A release APK installs over the existing app on the tab.** *(2026-12-06: 30000173 updated in place, downloads kept.)* Done = the tab updates in
       place and its downloads are still there afterwards. This proves 0.2 end to end.
 - [ ] **0.5 On-device test of the existing online/offline behaviour** (so far only read in code).
       Done = all of these pass on the tab: (a) play a downloaded title from the library and it plays
@@ -123,7 +123,7 @@ Do not merge 4,281 commits into the old fork.
   swipe-seek and lock pass on flutterdev. Built and released as `v3.1.1-30000172` (arm64 APK, same
   signing cert, `versionCode` 30000172, no Mark scene); 6.5 stays open until that installs on the
   tab and keeps its downloads.
-- [ ] **6.5 Build, release and install on the tab** with the same signing key and package
+- [x] **6.5 Build, release and install on the tab** *(2026-12-06: `v3.1.1-30000173` = upstream-3.1 + push folder, installed over the old fork on the tab; Rohan confirmed downloads intact.)* with the same signing key and package
       (`org.moonfin.androidtv.beta`, build number > 30000140). Done = it updates in place, downloads intact.
 - [ ] **6.6 Re-judge sections 4–5 against Smart downloads.** Done = each item in 4–5 is marked
       covered by upstream, still wanted, or dropped (with Rohan).
