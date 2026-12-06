@@ -17,8 +17,10 @@ is checked before a send is accepted. `push.rohanfk.in` shows what's on each dev
   `push-app/write_manifest.py phone` and `… tab` so Moonfin picks them up.
 - **Open with Rohan:** Receive Only + 10 GB min-free on both device folders (never confirmed; A3/A6); HA app on phone + tab (B1);
   battery reminder automation offered, not answered.
-- **Next build:** C1 push app engine (also: trigger a Syncthing scan of the new path right after linking, the NAS
-  hash-scan costs ~65 s per 5 GB), C2 API, C3 Devices page, then E3, then hand D to the cinephage session.
+- **C1 done 2026-12-06 19:40** (engine + CLI, real send/remove on the tab passed; see C1). The A4 overnight drops use
+  the old `movies/<folder>` layout, so the morning step still needs `write_manifest.py` (delete it once those are adopted).
+- **Next build:** C2 API (stdlib HTTP server in a `push` container, `/mnt/user/data:/data` as one mount), C3 Devices
+  page, then E3, then hand D to the cinephage session. Free space for the fit rule waits on B1/B2 (HA app + token).
 - Phone not yet on 30000173 (only the tab is).
 
 ## The pieces
@@ -76,7 +78,17 @@ is checked before a send is accepted. `push.rohanfk.in` shows what's on each dev
       sensors. Free-space readings older than 6 h are shown as "unknown since …" (A6 is the hard stop).
 
 ## C. Push app (`push-app/`, container `push`)
-- [ ] **C1 Engine.** Hardlink in and unlink out; writes `push/<device>/.jfpush.json` (`relative path → Jellyfin item id,
+- [x] **C1 Engine.** *(2026-12-06: `push-app/pushapp/` — `engine.py` (send/remove/manifest/fit rule), `clients.py`
+      (Jellyfin path→item index, Syncthing scan + needBytes), CLI `python -m pushapp`. Push folder **mirrors the media
+      library**: `/data/media/<rel>` → `/data/push/<device>/<rel>`, so a pushed file maps back to its Jellyfin item with no
+      extra state; `.srt` etc. go with the video. Manifest is rebuilt from the folder after every change (written via a
+      `.syncthing.*.tmp` name so a half-written one never syncs); hand-written entries for the old `movies/…` test files
+      survive. Sends are refused for files Jellyfin doesn't know. 14 unit tests pass. NAS run: Friends S04E01 sent to the tab
+      → same inode, 2 links, `.en.srt` along, on the tab ~30 s later with no manual rescan; removed → Syncthing deleted both
+      files on the tab, empty dirs pruned, library file back to 1 link. Config with API keys at
+      `/mnt/cache/appdata/push/config.json` on `.40` (code copy in `…/push/app/`), run as
+      `docker run --rm -v /mnt/user/data:/data -v /mnt/cache/appdata/push:/config -w /config/app python:3.12-slim python -m pushapp …`.
+      `/data` must be ONE bind mount — hardlinks fail across two.)* Hardlink in and unlink out; writes `push/<device>/.jfpush.json` (`relative path → Jellyfin item id,
       size`). **Fit rule:** `free − pending − this ≥ reserve`, where `pending` = Syncthing `needBytes` for that device and
       folder (`/rest/db/completion`). Done = unit tests for the fit rule and manifest round-trip, plus a send/remove on the
       NAS leaving the right files and manifest.
