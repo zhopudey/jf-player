@@ -63,22 +63,24 @@ class HomeAssistant:
         self.url, self.h = url.rstrip("/"), {"Authorization": f"Bearer {token}"}
 
     def free(self, sensor: str) -> tuple[int | None, float | None]:
-        """(free bytes, unix time of the reading). UNVERIFIED until B1: the companion app's storage
-        sensor is believed to report % free as state with "Free internal storage": "57.8 GB" as an
-        attribute; a plain GB state is accepted too."""
+        """(free bytes, unix time of the reading). The companion app's storage sensor reports % free as
+        state and e.g. "Free internal storage": "127GB" (whole GB, no space; seen 2026-12-06 on the tab).
+        A plain GB state is accepted too."""
+        import re
         from datetime import datetime
         s = _get(f"{self.url}/api/states/{sensor}", self.h, timeout=10)
         attrs = s.get("attributes") or {}
-        mults = {"GB": 1024**3, "GiB": 1024**3, "MB": 1024**2, "MiB": 1024**2, "TB": 1024**4}
+        mults = {"KB": 1024, "MB": 1024**2, "MIB": 1024**2, "GB": 1024**3, "GIB": 1024**3, "TB": 1024**4}
         text = attrs.get("Free internal storage")
-        if text is None and attrs.get("unit_of_measurement") in mults:
-            text = f'{s.get("state")} {attrs["unit_of_measurement"]}'
-        try:
-            num, unit = str(text).split()
-            val, mult = float(num), mults[unit]
-        except (ValueError, KeyError):
+        if text is None and str(attrs.get("unit_of_measurement", "")).upper() in mults:
+            text = f'{s.get("state")}{attrs["unit_of_measurement"]}'
+        m = re.fullmatch(r"\s*([\d.]+)\s*([A-Za-z]+)\s*", str(text or ""))
+        if not m or m.group(2).upper() not in mults:
             return None, None
-        at = datetime.fromisoformat(s["last_updated"].replace("Z", "+00:00")).timestamp()
+        val, mult = float(m.group(1)), mults[m.group(2).upper()]
+        # last_updated only moves when the value changes; last_reported (HA ≥ 2024.3) on every report
+        ts = s.get("last_reported") or s["last_updated"]
+        at = datetime.fromisoformat(ts.replace("Z", "+00:00")).timestamp()
         return int(val * mult), at
 
 

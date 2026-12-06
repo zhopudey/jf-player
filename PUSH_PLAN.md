@@ -76,8 +76,13 @@ is checked before a send is accepted. `push.rohanfk.in` shows what's on each dev
       "insufficient space" instead of filling the disk.
 
 ## B. Free space
-- [ ] **B1 HA companion app on the phone and tab (Rohan).** Storage sensor on. Done = the sensors show in HA for both devices.
-- [ ] **B2 HA long-lived token for the push app.** Done = token in `ananta-secrets.md`, and the push app reads both
+- [ ] **B1 HA companion app on the phone and tab (Rohan).** *(tab done 2026-12-06; phone stale since 2026-11-22.)* Storage sensor on. Done = the sensors show in HA for both devices.
+- [ ] **B2 HA long-lived token for the push app.** *(2026-12-06 20:45: token "push app (jf-player)" (10 y) minted via
+      login_flow + WS `auth/long_lived_access_token`, in `/mnt/cache/appdata/push/config.json` (`ha` block) + secrets.
+      **Tab done:** `sensor.op_tab_internal_storage` — state is % free, attribute `"Free internal storage": "127GB"`
+      (whole GB, no space); push app reads 127 GB, `fits` true for a 13 GB season, false with reserve 120. Freshness
+      uses `last_reported`, since `last_updated` only moves when the value changes. **Phone missing:** HA has heard
+      nothing from "Oppo x8 pro" since 2026-11-22 and it has no storage sensor; add `free_sensor` for it once it does.)* Done = token in `ananta-secrets.md`, and the push app reads both
       sensors. Free-space readings older than 6 h are shown as "unknown since …" (A6 is the hard stop).
 
 ## C. Push app (`push-app/`, container `push`)
