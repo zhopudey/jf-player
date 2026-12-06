@@ -152,7 +152,7 @@ is checked before a send is accepted. `push.rohanfk.in` shows what's on each dev
     "Doesn't fit on Tab: …" when it doesn't.
   - "Pick episodes" → open `https://push.rohanfk.in/#/pick?path=<season folder>&device=<name>` (until C6:
     `http://10.0.10.40:8097/…`). "Open progress" → `…/#/devices`.
-- [ ] **D-1 Hand-off.** Done = the cinephage `PLAN.md` has one line pointing to this section, after C2 is live.
+- [x] **D-1 Hand-off.** *(2026-12-06: cinephage `PLAN.md` P15 rewritten to point here.)* Done = the cinephage `PLAN.md` has one line pointing to this section, after C2 is live.
 - [ ] **D-2 Button + popover.** "Send to" on film, series, season and episode pages. The popover shows one row per device:
       size, free space with age, fits / doesn't fit, and "on device" if it's already there. A season that doesn't fit
       shows "Pick episodes", which opens the push app's picker (C4). After a send it shows "Sending to Tab — open
