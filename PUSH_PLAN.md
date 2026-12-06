@@ -21,8 +21,10 @@ is checked before a send is accepted. `push.rohanfk.in` shows what's on each dev
   the old `movies/<folder>` layout, so the morning step still needs `write_manifest.py` (delete it once those are adopted).
 - **C2 done 2026-12-06 20:00:** API live at `http://10.0.10.40:8097` (container `push`; see C2).
 - **C3 built 2026-12-06 20:40** (page at `http://10.0.10.40:8097/`); open: one run with the tab confirmed locked.
-- **C4 done 2026-12-06 21:10.** Button contract written into section D.
-- **Next build:** E3, C5/C6 (phone check + public URL), then hand D to the cinephage session
+- **C4 done 2026-12-06 21:10.** Button contract written into section D; D-1 done (cinephage P15 points here).
+- **C6 done 21:30:** `https://push.rohanfk.in` (CF Access). **E3 released 21:35** as `v3.1.1-30000174`, waiting on the
+  devices to update via Obtainium (the phone is still on the pre-push fork, so it needs this for E1/E2 too).
+- **Next build:** C5 (full flow in the Oppo's browser), then hand D to the cinephage session
   (D-1 can go now: C2 is live). Free space for the fit rule waits on B1/B2 (HA app + token); add `"ha": {url, token}`
   and per-device `"free_sensor"` to `/mnt/cache/appdata/push/config.json`, then verify the sensor parser.
 - Phone not yet on 30000173 (only the tab is).
@@ -175,7 +177,10 @@ Analyzer: info lints only; manifest unit test passes. Nothing ticked until it wo
       disappear (removed via C3) drop out of Downloads. Done = a pushed film opened from the library in Moonfin shows as
       downloaded, plays the local file, and its progress/watched state lands on Jellyfin. Offline it plays from Downloads
       and syncs when the server is back (jf-player PLAN 5.1). A removed film is gone from Downloads after the next scan.
-- [ ] **E3 Delete hidden for pushed titles.** Done = a pushed title shows "Remove at push.rohanfk.in" in place of Delete.
+- [ ] **E3 Delete hidden for pushed titles.** *(2026-12-06 21:35: built + released `v3.1.1-30000174` (branch `push-adopt`
+      `d2a1e7f9c`, same cert, Latest). Detail page: Delete → "Remove at push.rohanfk.in" (explains + opens
+      `push.rohanfk.in/#/devices`); episode-row delete and Downloads multi-select skip pushed titles with one dialog.
+      Analyzer: no errors/warnings in the changed files. **Not ticked until seen on a device** (Obtainium update).)* Done = a pushed title shows "Remove at push.rohanfk.in" in place of Delete.
 - [ ] **E4 Release.** Done = a GitHub release that Obtainium picks up on the phone and tab, with E2 passing on both.
 
 ## F. Later: Netflix-style smart episodes (Rohan, 2026-12-05) — after A–E
