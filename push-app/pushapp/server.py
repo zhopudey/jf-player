@@ -126,6 +126,7 @@ class App:
         stale = age is not None and age > FREE_STALE_S
         items = self.eng.read_manifest(dev).get("items", [])
         need = {f["name"] for f in self.st.remote_need(d["folder"], d["id"])}
+        on_device = self.on_device(dev, items, need)
         with self.lock:
             c = dict(self.conn.get(dev, {}))
             moved = self.moved_at[dev]
@@ -142,12 +143,28 @@ class App:
                           else f"free space unknown since {age // 3600} h" if stale else None),
             "reserve": self.reserve(dev),
             "pending": pending,
-            "on_device": sum(i.get("size", 0) for i in items if i["path"] not in need),
-            "titles": sum(1 for i in items if i["path"] not in need),
+            "on_device": sum(i.get("size", 0) for i in on_device),
+            "titles": len(on_device),
             "rate": int(rate),
             "eta_s": int(pending / rate) if rate > 0 and pending else None,
             "stalled": stalled,
         }
+
+    def on_device(self, dev: str, items: list[dict], need: set[str]) -> list[dict]:
+        """Manifest rows the device really has: in the NAS index, and no longer owed to the device.
+
+        A fresh hardlink is not in Syncthing's index until the scan reaches it, and the whole folder
+        is unscanned while a scan is running, so counting manifest rows alone would call a title
+        delivered the moment it was queued.
+        """
+        d = self.devices[dev]
+        try:
+            indexed = self.st.local_names(d["folder"])
+        except Exception:
+            # Syncthing 2.1.7's browse 500s while the folder is mid-scan: ask per file instead
+            return [i for i in items
+                    if i["path"] not in need and self.st.has_file(d["folder"], i["path"])]
+        return [i for i in items if i["path"] not in need and i["path"] in indexed]
 
     def devices_info(self) -> list[dict]:
         return [self.device_info(dev) for dev in self.devices]

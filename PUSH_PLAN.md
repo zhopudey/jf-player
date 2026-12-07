@@ -27,7 +27,9 @@ Moonfin `v3.1.1-30000174` (branch `push-adopt`, worktree `/home/rohan/jf-push`) 
    Insider from the tab and re-sent both from their library paths, so every pushed file mirrors the library and has a
    manifest row. `push-app/write_manifest.py` is now unused — delete it with the next C1 change.
 3. First real push to the phone: Children of Men (6.6 GB) sent 07:00, on device ~2 min later with its `.en.srt`.
-4. Rohan then sent Chernobyl S01 (5 episodes) to the phone from Browse and it queued fine — good first season send.
+4. Rohan then sent Chernobyl S01 (5 episodes, 17.9 GB) to the phone and the tab from Browse; both landed (Syncthing
+   `needBytes 0`, ~3 min hashing + ~4 min transfer each). That is the first season send and it owns the "Preparing on
+   NAS" finding in C3 (the page now shows how many are hashed and only counts delivered rows as on device).
 
 **Waiting on Rohan (asked 2026-12-06, not yet answered):**
 - Update the tab to 30000174 via Obtainium. (Phone: push build installed and All files access granted, 2026-12-07.)
@@ -146,6 +148,12 @@ file headers; `--with-deps` fails on trixie). flutterdev (`lxc-start -n flutterd
       device…" → "Gone from Tab · 1.7 GB freed" in ~10 s. Phone width 412 px: no horizontal scroll, no JS errors.
       Screenshots in `/projects/jf-player/push/`. Fixed on the way: Syncthing 2.1.7's `db/browse` 500s while a new
       folder is mid-scan (fallback: per-file `db/file`). "Preparing on NAS" lasted under one 2.5 s poll, never seen.
+      **2026-12-07: "Preparing on NAS" is a real wait, not a blink** — a season send (Chernobyl S01, 17.9 GB) sat
+      there ~3 min while the NAS hashed the five hardlinks (~100 MB/s, i.e. about a minute per 6 GB), then both devices
+      pulled it to `needBytes 0` in ~4 min. Rohan read it as "stuck". Fixed the same day: the queue sub-line now says
+      "preparing 2 of 5 on the NAS" and a line under it explains the hashing wait; `/api/devices` now counts a title as
+      on-device only once Syncthing has indexed it *and* the device no longer needs it (before, every queued row counted
+      as delivered, so the page claimed 17.9 GB on device while nothing had moved).
       **Not ticked:** (1) the locked-tab half — I can't tell whether the tab was locked during the test; (2) "freed
       space shows" as device free space needs B1/B2; the page shows freed size per title meanwhile.)* One block per device: connected / last seen (`/rest/system/connections`), free space and its
       age, total on device, and the queue with per-item state, rate and ETA. A stall is flagged when the device is

@@ -219,6 +219,8 @@ function renderDevice(d) {
   if (queue.length) {
     let sub = "";
     const nrm = queue.filter(x => x.state === "removing").length;
+    const prep = queue.filter(x => x.state === "preparing").length;
+    if (!owed(d) && prep) sub = `preparing ${prep} of ${queue.length} on the NAS`;
     if (!owed(d) && nrm) sub = `removing ${nrm} title${nrm === 1 ? "" : "s"}`;
     if (owed(d)) {
       sub = !d.connected ? `${gb(d.pending)} waiting for ${esc(d.label)}`
@@ -226,6 +228,7 @@ function renderDevice(d) {
         : `${gb(d.pending)} left · starting…`;
     }
     queueHtml = `<div class="section"><h3>Queue <span class="sub">${sub}</span></h3>
+      ${prep ? `<div class="empty">The NAS reads and hashes each new file before it can be sent — about a minute per 6 GB. Sending starts as soon as the first one is indexed.</div>` : ""}
       ${d.stalled ? `<div class="banner warn">Stalled: ${esc(d.label)} is connected but nothing has moved for 5 min.</div>` : ""}
       <ul>${queue.map(x => { const st = stateLine(x, d);
         const prog = st.prog == null ? "" : st.prog === "indet" ? `<div class="prog indet"><i></i></div>` : `<div class="prog"><i style="width:${st.prog}%"></i></div>`;
