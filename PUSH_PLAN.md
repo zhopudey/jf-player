@@ -8,18 +8,21 @@ New discoveries go into this list, or are named as a blocker on an item. Copy th
 locked and Moonfin closed, the files arrive. Moonfin plays them as downloads and syncs progress to Jellyfin. Free space
 is checked before a send is accepted. `push.rohanfk.in` shows what's on each device, the progress, and Remove.
 
-## Handover (2026-12-07 06:45) — start here next session
+## Handover (2026-12-07 07:15) — start here next session
 **State:** A1, A2, B1, B2, C1, C2, C4, C6, D-1, E1 ticked. Built but waiting on a device check: C3, E2, E3.
 The push app is live: container `push` on `.40:8097` (LAN) and `https://push.rohanfk.in` (CF Access); code
 `push-app/`, rebuild with `push-app/deploy.sh`; config + HA/Jellyfin/Syncthing keys in `/mnt/cache/appdata/push/config.json`.
 Moonfin `v3.1.1-30000174` (branch `push-adopt`, worktree `/home/rohan/jf-push`) is the Latest GitHub release.
 
 **First thing (the session's own job):**
-1. Read the overnight A4 logs `/mnt/user/data/push/a4_phone.log` (03:00, Rushmore) and `a4_tab.log` (03:05, The Insider)
-   on `.40`. Record the outcome in A4/A5. If ColorOS killed Syncthing, stop and rethink (A4).
-2. Those drops use the old `movies/<folder>` layout, so run `push-app/write_manifest.py phone` and `… tab` once to put
-   them in the manifests, then delete `write_manifest.py` (the engine keeps hand-written entries for those paths).
-   Better: remove them via the push app and re-send them from Browse, so every pushed file mirrors the library.
+1. ~~Read the overnight A4 logs and record them.~~ Done 2026-12-07 07:10 (see A4/A5). Phone passed (5.1 GB in
+   ~100 s, ColorOS left Syncthing alone); the **tab dropped off ~22:00 and only pulled its 5.4 GB when Rohan woke it
+   at 06:27** — so the tab, not the phone, is the problem. Next: find out why (Wi-Fi sleep policy / Syncthing-Fork
+   background exemption on the tablet), then re-run the tab overnight drop.
+2. ~~Re-send the old `movies/<folder>` test drops.~~ Done 2026-12-07 07:05: removed Rushmore from the phone and The
+   Insider from the tab and re-sent both from their library paths, so every pushed file mirrors the library and has a
+   manifest row. `push-app/write_manifest.py` is now unused — delete it with the next C1 change.
+3. First real push to the phone: Children of Men (6.6 GB) sent 07:00, on device ~2 min later with its `.en.srt`.
 
 **Waiting on Rohan (asked 2026-12-06, not yet answered):**
 - Update the tab to 30000174 via Obtainium. (Phone: push build installed and All files access granted, 2026-12-07.)
@@ -81,10 +84,13 @@ file headers; `--with-deps` fails on trixie). flutterdev (`lxc-start -n flutterd
 - [x] **A2 Hardlink check.** Done = `ln` of a library file into `/mnt/user/data/push/…` succeeds, and `stat` shows link count 2. *(2026-12-05: link count went up by one, same inode; test link removed.)*
 - [ ] **A3 Syncthing-Fork on the tab (Rohan, ~10 min).** *(2026-12-06: phone + tab connected. Both created their own folder instead of accepting the NAS offer, so the NAS adopted their IDs: phone `md9n2-olhrp`, tab `u554i-2u8xk` (first tab folder pointed at the root of internal storage; removed and recreated 2026-12-06). The push app must map device → folder ID from config, not assume `push-<device>`. Receive Only + minDiskFree not yet confirmed by Rohan.)* Receive-only folder, run condition "Wi-Fi only", exempt from
       battery optimisation, ColorOS "allow background activity", `minDiskFree` = 10 GB on the folder.
-- [ ] **A4 Locked-screen test on the tab.** *(first data point 2026-12-06 09:12: a 1.8 GB film reached the phone ~1 min after it was locked, and the tab while it was in use. Test script `/mnt/cache/appdata/syncthing/a4.sh`. Phone overnight test armed: drop 2026-12-07 03:00 (Rushmore 5.1 GB, log `push/a4_phone.log`). **Tab 1-hour result (2026-12-06):** tab idle and locked since 09:20; 5.3 GB dropped 10:26:57; NAS scan (hashing) took ~70 s; transfer 10:28:07 → done by 10:29:37, i.e. **~60 MB/s, whole thing 2 min 40 s** (log `push/a4_tab_1h.log`). The tab stayed connected the whole hour. **Tab after a full day locked (2026-12-06 19:22):** 4.8 GB (Prisoners) dropped 19:22:44, scanned by 19:23:49, on the tab by 19:24:49, i.e. ~80 MB/s, 2 min total; the tab had stayed connected since 09:07 (log `push/a4_tab_day.log`). Overnight drops armed for 2026-12-07: phone 03:00 (Rushmore 5.1 GB), tab 03:05 (The Insider 5.4 GB).)* Done = a 5 GB file dropped into `push/tab` with the tab locked for ≥1 h
+- [ ] **A4 Locked-screen test on the tab.** *(first data point 2026-12-06 09:12: a 1.8 GB film reached the phone ~1 min after it was locked, and the tab while it was in use. Test script `/mnt/cache/appdata/syncthing/a4.sh`. Phone overnight test armed: drop 2026-12-07 03:00 (Rushmore 5.1 GB, log `push/a4_phone.log`). **Tab 1-hour result (2026-12-06):** tab idle and locked since 09:20; 5.3 GB dropped 10:26:57; NAS scan (hashing) took ~70 s; transfer 10:28:07 → done by 10:29:37, i.e. **~60 MB/s, whole thing 2 min 40 s** (log `push/a4_tab_1h.log`). The tab stayed connected the whole hour. **Tab after a full day locked (2026-12-06 19:22):** 4.8 GB (Prisoners) dropped 19:22:44, scanned by 19:23:49, on the tab by 19:24:49, i.e. ~80 MB/s, 2 min total; the tab had stayed connected since 09:07 (log `push/a4_tab_day.log`). Overnight drops armed for 2026-12-07: phone 03:00 (Rushmore 5.1 GB), tab 03:05 (The Insider 5.4 GB). **Overnight 2026-12-07 result: FAILED as an overnight test.** 5.4 GB dropped 03:05, scanned 03:06:35, but the tab was disconnected — it had flapped from ~20:55 on 2026-12-06 and gone silent ~22:00 (Syncthing "read timeout"; no tab events until morning). It reconnected 06:27:49 and pulled the whole 5.4 GB by 06:28:49 (~65 MB/s, inside a minute). So a drop arrives within a minute of the tablet waking, but the tab does not stay reachable while it sleeps — the phone does. Suspect the tab's Wi-Fi sleep policy or Syncthing-Fork's background exemption; check before re-running the overnight drop.)* Done = a 5 GB file dropped into `push/tab` with the tab locked for ≥1 h
       arrives complete in about size ÷ 40 MB/s plus a few minutes, and a second drop after the tab sat locked overnight
       also arrives. **If ColorOS kills Syncthing, stop here and rethink.**
-- [ ] **A5 Same as A3 + A4 on the phone.**
+- [ ] **A5 Same as A3 + A4 on the phone.** *(2026-12-07: overnight drop 03:00 (Rushmore 5.1 GB) scanned 03:01:11,
+      complete 03:02:41 — ~51 MB/s, ~100 s, connection up throughout, so ColorOS did not kill Syncthing. All files
+      access granted on the phone 2026-12-07. Receive Only + `minDiskFree` still unconfirmed. That drop was in the old
+      `movies/…` layout so it had no manifest row (`itemId: null`) — removed and re-sent from its library path.)*
 - [ ] **A6 Hard stop works.** Done = in a test with free space below `minDiskFree`, Syncthing pauses the folder with
       "insufficient space" instead of filling the disk.
 
@@ -181,6 +187,11 @@ file headers; `--with-deps` fails on trixie). flutterdev (`lxc-start -n flutterd
 Push folder). Interim manifest writer: `push-app/write_manifest.py <device>` (C1 replaces it); Jellyfin key `push`.
 Analyzer: info lints only; manifest unit test passes. Nothing ticked until it works on the devices. ⚠️ Installing
 30000173 on the tab is also jf-player PLAN 6.5 (first 3.1-based install over the old fork): check downloads survive.
+
+**Status 2026-12-07:** phone has the push build in with All files access granted. First real push to it: Children of Men
+(6.6 GB) sent 07:00 via `POST /api/send`, on device ~2 min later (~88 MB/s) with its `.en.srt`, and in `.jfpush.json`
+under its library path. Rushmore (phone) and The Insider (tab) were re-sent the same way after their old-layout drops
+were removed. Nothing on the phone's Downloads has been looked at yet — that is the E2/E3 check.
 - [x] **E1 All files access + folder setting.** *(2026-12-06, tab, 30000173: access allowed, folder `/storage/emulated/0/Push`. 2026-12-07: phone granted All files access too — the tab's push folder is still the only one whose scan has been seen.)* Done = Moonfin can list `push/<device>/` on the tab after one permission prompt.
 - [ ] **E2 Adopt from the manifest.** *(2026-12-06 tab: scan "2 on device · 2 added"; The Gentlemen plays, and Jellyfin got the position (20.4 min, last played 11:00:30). Still to check: offline play + sync on return, and a removal dropping out of Downloads.)* Moonfin scans `.jfpush.json` on start and on every Wi-Fi connect, and registers each
       file in the existing download store, so `OfflineFirstStreamResolver` and `SyncService` work unchanged. Files that
