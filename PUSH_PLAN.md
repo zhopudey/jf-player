@@ -8,26 +8,37 @@ New discoveries go into this list, or are named as a blocker on an item. Copy th
 locked and Moonfin closed, the files arrive. Moonfin plays them as downloads and syncs progress to Jellyfin. Free space
 is checked before a send is accepted. `push.rohanfk.in` shows what's on each device, the progress, and Remove.
 
-## Handover (2026-12-06 19:30) — start here next session
-- **Done:** A1 Syncthing on `.40`, A2 hardlinks, both devices connected (folder IDs: phone `md9n2-olhrp`, tab `u554i-2u8xk`);
-  tab passed 1 h and full-day locked tests (60–80 MB/s); E1 + most of E2 on the tab via release `v3.1.1-30000173`
-  (branch `push-adopt`, local worktree `/home/rohan/jf-push`); PLAN 0.4 + 6.5 ticked.
-- **Running unattended:** overnight drops 2026-12-07 03:00 phone (Rushmore) and 03:05 tab (The Insider), jobs on `.40`
-  (`/mnt/cache/appdata/syncthing/a4.sh`, logs `/mnt/user/data/push/a4_<dev>.log`). Morning: read both logs, then run
-  `push-app/write_manifest.py phone` and `… tab` so Moonfin picks them up.
-- **Open with Rohan:** Receive Only + 10 GB min-free on both device folders (never confirmed; A3/A6); HA app on phone + tab (B1);
-  battery reminder automation offered, not answered.
-- **C1 done 2026-12-06 19:40** (engine + CLI, real send/remove on the tab passed; see C1). The A4 overnight drops use
-  the old `movies/<folder>` layout, so the morning step still needs `write_manifest.py` (delete it once those are adopted).
-- **C2 done 2026-12-06 20:00:** API live at `http://10.0.10.40:8097` (container `push`; see C2).
-- **C3 built 2026-12-06 20:40** (page at `http://10.0.10.40:8097/`); open: one run with the tab confirmed locked.
-- **C4 done 2026-12-06 21:10.** Button contract written into section D; D-1 done (cinephage P15 points here).
-- **C6 done 21:30:** `https://push.rohanfk.in` (CF Access). **E3 released 21:35** as `v3.1.1-30000174`, waiting on the
-  devices to update via Obtainium (the phone is still on the pre-push fork, so it needs this for E1/E2 too).
-- **Next build:** C5 (full flow in the Oppo's browser), then hand D to the cinephage session
-  (D-1 can go now: C2 is live). Free space for the fit rule waits on B1/B2 (HA app + token); add `"ha": {url, token}`
-  and per-device `"free_sensor"` to `/mnt/cache/appdata/push/config.json`, then verify the sensor parser.
-- Phone not yet on 30000173 (only the tab is).
+## Handover (2026-12-07 06:45) — start here next session
+**State:** A1, A2, B1, B2, C1, C2, C4, C6, D-1, E1 ticked. Built but waiting on a device check: C3, E2, E3.
+The push app is live: container `push` on `.40:8097` (LAN) and `https://push.rohanfk.in` (CF Access); code
+`push-app/`, rebuild with `push-app/deploy.sh`; config + HA/Jellyfin/Syncthing keys in `/mnt/cache/appdata/push/config.json`.
+Moonfin `v3.1.1-30000174` (branch `push-adopt`, worktree `/home/rohan/jf-push`) is the Latest GitHub release.
+
+**First thing (the session's own job):**
+1. Read the overnight A4 logs `/mnt/user/data/push/a4_phone.log` (03:00, Rushmore) and `a4_tab.log` (03:05, The Insider)
+   on `.40`. Record the outcome in A4/A5. If ColorOS killed Syncthing, stop and rethink (A4).
+2. Those drops use the old `movies/<folder>` layout, so run `push-app/write_manifest.py phone` and `… tab` once to put
+   them in the manifests, then delete `write_manifest.py` (the engine keeps hand-written entries for those paths).
+   Better: remove them via the push app and re-send them from Browse, so every pushed file mirrors the library.
+
+**Waiting on Rohan (asked 2026-12-06, not yet answered):**
+- Update phone + tab to 30000174 via Obtainium; the phone has never had a push build, so it also needs Settings →
+  Downloads → Push folder → All files access (E1 on the phone).
+- Check a pushed title shows "Remove at push.rohanfk.in" (closes E3); a removed title leaves Downloads (E2).
+- One send with the tab confirmed locked (closes C3).
+- Receive Only + 10 GB min-free on both device folders in Syncthing-Fork (A3/A6), never confirmed.
+- Full flow in the Oppo's browser on push.rohanfk.in (C5).
+- Battery-reminder automation: offered earlier, never answered.
+
+**Next build (after the above):** A6 hard-stop test, then F0 (measure upstream Smart downloads on a locked tab overnight)
+before any F work. D-2 (the Cinephage button) belongs to the cinephage session; its contract is in section D.
+
+**Know before touching:** Syncthing 2.1.7 `db/browse` returns 500 while a new folder is mid-scan (the API falls back
+per file); its `RemoteDownloadProgress` events stay empty, so per-title % is shown only when one title is in flight. The
+HA storage sensor reports whole GB (`"127GB"`); freshness uses `last_reported`. Headless UI checks:
+`push-app/tools/{shot,live,c4}.py` run in a throwaway `python:3.12-slim` + Playwright container on `.40` (setup in the
+file headers; `--with-deps` fails on trixie). flutterdev (`lxc-start -n flutterdev` on `.40`) builds with
+`~/build_push.sh <buildNumber>` (~20 min); stop it afterwards.
 
 ## The pieces
 | piece | does | built by | lives in |
