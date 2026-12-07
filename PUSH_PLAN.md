@@ -8,8 +8,12 @@ New discoveries go into this list, or are named as a blocker on an item. Copy th
 locked and Moonfin closed, the files arrive. Moonfin plays them as downloads and syncs progress to Jellyfin. Free space
 is checked before a send is accepted. `push.rohanfk.in` shows what's on each device, the progress, and Remove.
 
-## Handover (2026-12-07 07:15) — start here next session
-**State:** A1, A2, B1, B2, C1, C2, C4, C6, D-1, E1 ticked. Built but waiting on a device check: C3, E2, E3.
+## Handover (2026-12-07 07:45) — start here next session
+**State:** A1, A2, B1, B2, C1, C2, C4, C6, D-1, E1, E3 ticked. Built but waiting on a device check: C3, E2.
+E3 is proven on the phone (pushed title shows "Remove at push.rohanfk.in", which opens the app's Devices page, and
+deleting there removes the title). E2's removal half is proven too — Rohan cleared the phone and the tab from the
+Devices page, and the tab folder went to 0 titles. Still unproven for E2: playback position/watched state reaching
+Jellyfin (Jellyfin still shows `PlaybackPositionTicks 0` on every pushed title) and offline play.
 The push app is live: container `push` on `.40:8097` (LAN) and `https://push.rohanfk.in` (CF Access); code
 `push-app/`, rebuild with `push-app/deploy.sh`; config + HA/Jellyfin/Syncthing keys in `/mnt/cache/appdata/push/config.json`.
 Moonfin `v3.1.1-30000174` (branch `push-adopt`, worktree `/home/rohan/jf-push`) is the Latest GitHub release.
@@ -23,10 +27,12 @@ Moonfin `v3.1.1-30000174` (branch `push-adopt`, worktree `/home/rohan/jf-push`) 
    Insider from the tab and re-sent both from their library paths, so every pushed file mirrors the library and has a
    manifest row. `push-app/write_manifest.py` is now unused — delete it with the next C1 change.
 3. First real push to the phone: Children of Men (6.6 GB) sent 07:00, on device ~2 min later with its `.en.srt`.
+4. Rohan then sent Chernobyl S01 (5 episodes) to the phone from Browse and it queued fine — good first season send.
 
 **Waiting on Rohan (asked 2026-12-06, not yet answered):**
 - Update the tab to 30000174 via Obtainium. (Phone: push build installed and All files access granted, 2026-12-07.)
-- Check a pushed title shows "Remove at push.rohanfk.in" (closes E3); a removed title leaves Downloads (E2).
+- Play a pushed title on the phone for a couple of minutes, then let it sync: closes E2 if the position reaches
+  Jellyfin. Offline play + sync on return is the other half.
 - One send with the tab confirmed locked (closes C3).
 - Receive Only + 10 GB min-free on both device folders in Syncthing-Fork (A3/A6), never confirmed.
 - Full flow in the Oppo's browser on push.rohanfk.in (C5).
@@ -192,16 +198,17 @@ Analyzer: info lints only; manifest unit test passes. Nothing ticked until it wo
 (6.6 GB) sent 07:00 via `POST /api/send`, on device ~2 min later (~88 MB/s) with its `.en.srt`, and in `.jfpush.json`
 under its library path. Rushmore (phone) and The Insider (tab) were re-sent the same way after their old-layout drops
 were removed. Nothing on the phone's Downloads has been looked at yet — that is the E2/E3 check.
-- [x] **E1 All files access + folder setting.** *(2026-12-06, tab, 30000173: access allowed, folder `/storage/emulated/0/Push`. 2026-12-07: phone granted All files access too — the tab's push folder is still the only one whose scan has been seen.)* Done = Moonfin can list `push/<device>/` on the tab after one permission prompt.
-- [ ] **E2 Adopt from the manifest.** *(2026-12-06 tab: scan "2 on device · 2 added"; The Gentlemen plays, and Jellyfin got the position (20.4 min, last played 11:00:30). Still to check: offline play + sync on return, and a removal dropping out of Downloads.)* Moonfin scans `.jfpush.json` on start and on every Wi-Fi connect, and registers each
+- [x] **E1 All files access + folder setting.** *(2026-12-06, tab, 30000173: access allowed, folder `/storage/emulated/0/Push`. 2026-12-07: phone granted All files access and the folder lists — pushed titles show in Downloads on the phone (Rohan).)* Done = Moonfin can list `push/<device>/` on the tab after one permission prompt.
+- [ ] **E2 Adopt from the manifest.** *(2026-12-06 tab: scan "2 on device · 2 added"; The Gentlemen plays, and Jellyfin got the position (20.4 min, last played 11:00:30). 2026-12-07 phone: pushed films list in Downloads (Rohan), and removal works end to end — Rohan removed the phone's films and all four tab titles from the Devices page, the tab folder is 0 titles, and the programme data went with them. Still to check: play a phone push and see the position reach Jellyfin (it is still 0 for every pushed title), offline play + sync on return, and a removal dropping out of the tab's Downloads once 30000174 is on it.)* Moonfin scans `.jfpush.json` on start and on every Wi-Fi connect, and registers each
       file in the existing download store, so `OfflineFirstStreamResolver` and `SyncService` work unchanged. Files that
       disappear (removed via C3) drop out of Downloads. Done = a pushed film opened from the library in Moonfin shows as
       downloaded, plays the local file, and its progress/watched state lands on Jellyfin. Offline it plays from Downloads
       and syncs when the server is back (jf-player PLAN 5.1). A removed film is gone from Downloads after the next scan.
-- [ ] **E3 Delete hidden for pushed titles.** *(2026-12-06 21:35: built + released `v3.1.1-30000174` (branch `push-adopt`
+- [x] **E3 Delete hidden for pushed titles.** *(2026-12-06 21:35: built + released `v3.1.1-30000174` (branch `push-adopt`
       `d2a1e7f9c`, same cert, Latest). Detail page: Delete → "Remove at push.rohanfk.in" (explains + opens
       `push.rohanfk.in/#/devices`); episode-row delete and Downloads multi-select skip pushed titles with one dialog.
-      Analyzer: no errors/warnings in the changed files. **Not ticked until seen on a device** (Obtainium update).)* Done = a pushed title shows "Remove at push.rohanfk.in" in place of Delete.
+      Analyzer: no errors/warnings in the changed files. **2026-12-07 phone: works** — Rohan sees the replaced button,
+      it opens the Devices page in the browser, and deleting from there removes the title.)* Done = a pushed title shows "Remove at push.rohanfk.in" in place of Delete.
 - [ ] **E4 Release.** Done = a GitHub release that Obtainium picks up on the phone and tab, with E2 passing on both.
 
 ## F. Later: Netflix-style smart episodes (Rohan, 2026-12-05) — after A–E
