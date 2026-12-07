@@ -22,8 +22,7 @@ Moonfin `v3.1.1-30000174` (branch `push-adopt`, worktree `/home/rohan/jf-push`) 
    Better: remove them via the push app and re-send them from Browse, so every pushed file mirrors the library.
 
 **Waiting on Rohan (asked 2026-12-06, not yet answered):**
-- Update phone + tab to 30000174 via Obtainium; the phone has never had a push build, so it also needs Settings →
-  Downloads → Push folder → All files access (E1 on the phone).
+- Update the tab to 30000174 via Obtainium. (Phone: push build installed and All files access granted, 2026-12-07.)
 - Check a pushed title shows "Remove at push.rohanfk.in" (closes E3); a removed title leaves Downloads (E2).
 - One send with the tab confirmed locked (closes C3).
 - Receive Only + 10 GB min-free on both device folders in Syncthing-Fork (A3/A6), never confirmed.
@@ -182,7 +181,7 @@ file headers; `--with-deps` fails on trixie). flutterdev (`lxc-start -n flutterd
 Push folder). Interim manifest writer: `push-app/write_manifest.py <device>` (C1 replaces it); Jellyfin key `push`.
 Analyzer: info lints only; manifest unit test passes. Nothing ticked until it works on the devices. ⚠️ Installing
 30000173 on the tab is also jf-player PLAN 6.5 (first 3.1-based install over the old fork): check downloads survive.
-- [x] **E1 All files access + folder setting.** *(2026-12-06, tab, 30000173: access allowed, folder `/storage/emulated/0/Push`.)* Done = Moonfin can list `push/<device>/` on the tab after one permission prompt.
+- [x] **E1 All files access + folder setting.** *(2026-12-06, tab, 30000173: access allowed, folder `/storage/emulated/0/Push`. 2026-12-07: phone granted All files access too — the tab's push folder is still the only one whose scan has been seen.)* Done = Moonfin can list `push/<device>/` on the tab after one permission prompt.
 - [ ] **E2 Adopt from the manifest.** *(2026-12-06 tab: scan "2 on device · 2 added"; The Gentlemen plays, and Jellyfin got the position (20.4 min, last played 11:00:30). Still to check: offline play + sync on return, and a removal dropping out of Downloads.)* Moonfin scans `.jfpush.json` on start and on every Wi-Fi connect, and registers each
       file in the existing download store, so `OfflineFirstStreamResolver` and `SyncService` work unchanged. Files that
       disappear (removed via C3) drop out of Downloads. Done = a pushed film opened from the library in Moonfin shows as
