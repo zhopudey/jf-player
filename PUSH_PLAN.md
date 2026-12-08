@@ -52,13 +52,18 @@ file headers; `--with-deps` fails on trixie). flutterdev (`lxc-start -n flutterd
 **Multi-version films (2026-12-08):** Jellyfin reports a film with two files as ONE item whose `Path` is only the
 primary file; `clients.py` `_fetch` now indexes every `MediaSources[].path`, so a 1080p tier maps to the same item
 instead of landing in the manifest as `unknown`. Deployed; Dhurandhar (2025) 4K + 1080p is the proven case.
-**Android cannot take `:` in a path — the push blocker (2026-12-08).** The device folder mirrors the library path
-verbatim, so a colon title produces `rk-movies-hindi/Dhurandhar: The Revenge/…`, and neither Android device will create
-it: the push into both devices has sat at 0 % since 2026-12-08 00:00 (`remoteneed` = that `.mp4` 4.17 GB + its `.srt`;
-NAS side fully hashed, `needBytes 0`, no errors). Probed 07:30 with two 7-byte files — `_probe/plain/a.txt` arrived on
-both devices in under a minute, `_probe/colon: test/b.txt` never did. 58 folders under `data/media` contain a colon
-(Avengers: Infinity War, Dune: Part Two, …), so every such title is un-pushable until the app sanitises path components
-for the device side (`:` → ` - `) and keeps the library path only for the Jellyfin `itemId` mapping.
+**Android cannot take `:` in a path — the push blocker (2026-12-08, FIXED).** The device folder mirrors the library path
+verbatim, so a colon title produced `rk-movies-hindi/Dhurandhar: The Revenge/…`, and neither Android device would create
+it: the push sat at 0 % from 00:00 (`remoteneed` = that `.mp4` 4.17 GB + its `.srt`; NAS side fully hashed, no errors).
+Probed 07:30 with two 7-byte files — `_probe/plain/a.txt` arrived on both devices in under a minute,
+`_probe/colon: test/b.txt` never did. 58 folders under `data/media` contain a colon (`Avengers: Infinity War`,
+`Dune: Part Two`, …), so every such title was un-pushable. Fixed in `engine.py`: `clean_name` rewrites each device path
+component (`:` → ` - `, the arrs' convention; `* ? " < > |` → `-`), `dev_rel` applies it to send/remove/on-device, and
+`lib_rel` maps a cleaned name back to its library path so the manifest keeps the Jellyfin `itemId`. Deployed 07:37,
+removed the two colon links and re-sent: both devices now show `pending 0`, 8 titles, 27.6 GB on device.
+**What is left on the devices** (not this bug): the stale test-drop folders are still flagged
+`deleted` — phone `movies/The Greatest Showman` + `rk-movies-english/Rushmore (1998)`, tab `movies/The Gentlemen`;
+they are local changes on a receive-only folder, so **Revert Local Changes** on each device clears them.
 
 ## The pieces
 | piece | does | built by | lives in |
@@ -81,7 +86,8 @@ for the device side (`:` → ` - `) and keeps the library path only for the Jell
 ## Calls made (change if wrong)
 - **Hardlinks** go in `/mnt/user/data/push/<device>/`, in the same share as the library, so they take 0 extra NAS space.
   No symlinks, because Syncthing doesn't follow them. Library-relative paths are kept
-  (`push/tab/movies/<Film (Year)>/…`), with external subtitle files next to the video.
+  (`push/tab/movies/<Film (Year)>/…`), with external subtitle files next to the video — but every component is cleaned
+  for Android (`:` → ` - `; see the colon blocker above).
 - One Syncthing folder per device: **send-only** on the NAS, **receive-only** on the device.
 - **Remove** = the push app unlinks the file from `push/<device>/`, and Syncthing deletes it on the device. The library
   file and the Jellyfin watch state are untouched.

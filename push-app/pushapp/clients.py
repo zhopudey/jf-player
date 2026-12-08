@@ -32,8 +32,8 @@ class Jellyfin:
         self._lock = threading.Lock()
 
     def _fetch(self) -> None:
-        data = self.get("/Items", Recursive="true", IncludeItemTypes="Movie,Episode", Fields="Path",
-                        EnableImages="false", EnableUserData="false")
+        data = self.get("/Items", Recursive="true", IncludeItemTypes="Movie,Episode",
+                        Fields="Path,MediaSources", EnableImages="false", EnableUserData="false")
         idx = {}
         for it in data.get("Items", []):
             p = it.get("Path")
@@ -43,7 +43,14 @@ class Jellyfin:
                 name = f'{it.get("SeriesName")} S{it.get("ParentIndexNumber") or 0:02}E{it.get("IndexNumber") or 0:02}'
             else:
                 name = it.get("Name") or p.rsplit("/", 1)[-1]
-            idx[p] = Item(it["Id"], name, it.get("Type", "Movie"), it.get("SeriesId"), it.get("SeasonId"))
+            item = Item(it["Id"], name, it.get("Type", "Movie"), it.get("SeriesId"), it.get("SeasonId"))
+            # Multi-version films: Jellyfin reports one item with several MediaSources, and Path is
+            # only the primary file. Index every source path so the 1080p tier maps to the same item
+            # (else it lands in the manifest as "unknown" and Moonfin cannot show it — 2026-12-07).
+            paths = {p}
+            paths.update(s.get("Path") for s in it.get("MediaSources") or [] if s.get("Path"))
+            for path in paths:
+                idx[path] = item
         self._index, self._at = idx, time.monotonic()
 
     @property
@@ -88,6 +95,13 @@ class Jellyfin:
             elif path not in self._index and age > self.miss_refresh:
                 self._fetch()
             return self._index.get(path)
+
+    def paths(self) -> list[str]:
+        """Every library path Jellyfin knows (all MediaSources of multi-version films included)."""
+        with self._lock:
+            if not self._index or time.monotonic() - self._at > self.ttl:
+                self._fetch()
+            return list(self._index)
 
 
 class HomeAssistant:

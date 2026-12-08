@@ -5,7 +5,7 @@ import os
 import tempfile
 import unittest
 
-from pushapp.engine import GB, MANIFEST, Engine, Item, PushError, fits
+from pushapp.engine import GB, MANIFEST, Engine, Item, PushError, clean_name, fits
 
 
 class FakeJF:
@@ -17,6 +17,9 @@ class FakeJF:
 
     def item_for(self, path):
         return self.known.get(path)
+
+    def paths(self):
+        return list(self.known)
 
 
 class FakeST:
@@ -169,6 +172,73 @@ class EngineTest(unittest.TestCase):
     def test_size_of_counts_subs(self):
         self.assertEqual(self.eng.size_of(self.FILM), 1007)
         self.assertEqual(self.eng.size_of(self.EP1), 300)
+
+
+class ColonInPath(unittest.TestCase):
+    """2026-12-08: Android cannot create `:` in a path, so a colon title never arrived on the phone
+    or the tab (the hardlink was there and hashed; the devices sat at 0 %). See PUSH_PLAN.md."""
+
+    FILM = "rk-movies-hindi/Dhurandhar: The Revenge/Dhurandhar The Revenge (2026) - x.mp4"
+    SUB = "rk-movies-hindi/Dhurandhar: The Revenge/Dhurandhar The Revenge (2026) - x.en.srt"
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.data = self.tmp.name
+        self.media = os.path.join(self.data, "media")
+        for rel, n in [(self.FILM, 100), (self.SUB, 7)]:
+            p = os.path.join(self.media, rel)
+            os.makedirs(os.path.dirname(p), exist_ok=True)
+            with open(p, "wb") as f:
+                f.write(b"x" * n)
+        self.jf = FakeJF(self.media)
+        self.jf.add(self.FILM, "revenge", "Dhurandhar: The Revenge")
+        self.eng = Engine(self.data, self.jf, FakeST(), {"phone": {"folder": "md9n2"}}, owner=None)
+        self.phone = os.path.join(self.data, "push", "phone")
+        os.makedirs(self.phone)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_send_cleans_the_device_path(self):
+        self.eng.send("phone", [self.FILM])
+        d = os.path.join(self.phone, "rk-movies-hindi/Dhurandhar - The Revenge")
+        self.assertEqual(sorted(os.listdir(d)),
+                         ["Dhurandhar The Revenge (2026) - x.en.srt", "Dhurandhar The Revenge (2026) - x.mp4"])
+        self.assertFalse(os.path.exists(os.path.join(self.phone, "rk-movies-hindi/Dhurandhar:")))
+
+    def test_manifest_and_lookup_use_the_clean_path(self):
+        self.eng.send("phone", [self.FILM])
+        dev_rel = "rk-movies-hindi/Dhurandhar - The Revenge/Dhurandhar The Revenge (2026) - x.mp4"
+        self.assertEqual(self.eng.read_manifest("phone")["items"],
+                         [{"path": dev_rel, "itemId": "revenge", "size": 100,
+                           "name": "Dhurandhar: The Revenge"}])
+        # rebuilding from the folder keeps the item (the clean name has to map back to the library)
+        self.assertEqual(self.eng.build_manifest("phone")[0], self.eng.read_manifest("phone"))
+        self.assertTrue(self.eng.on_device("phone", self.FILM))       # library path
+        self.assertTrue(self.eng.on_device("phone", dev_rel))         # device path
+        self.assertEqual(self.eng.pushed("phone"), [dev_rel])
+
+    def test_remove_accepts_either_path(self):
+        dev_rel = "rk-movies-hindi/Dhurandhar - The Revenge/Dhurandhar The Revenge (2026) - x.mp4"
+        self.eng.send("phone", [self.FILM])
+        self.assertEqual(self.eng.remove("phone", [dev_rel])[0].status, "removed")
+        self.assertEqual(self.eng.pushed("phone"), [])
+        self.assertFalse(os.path.exists(os.path.join(self.phone, "rk-movies-hindi")))
+        self.assertEqual(self.eng.remove("phone", [self.FILM])[0].status, "absent")
+
+    def test_legacy_colon_link_still_removable(self):
+        # a link made before the fix sits at the verbatim path; remove has to find it
+        legacy = os.path.join(self.phone, self.FILM)
+        os.makedirs(os.path.dirname(legacy))
+        os.link(os.path.join(self.media, self.FILM), legacy)
+        self.assertEqual(self.eng.remove("phone", [self.FILM])[0].status, "removed")
+        self.assertEqual(self.eng.pushed("phone"), [])
+
+    def test_clean_name(self):
+        self.assertEqual(clean_name("Dhurandhar: The Revenge"), "Dhurandhar - The Revenge")
+        self.assertEqual(clean_name('A?B*C"D<E>F|G'), "A-B-C-D-E-F-G")
+        self.assertEqual(clean_name("Heat (1995)."), "Heat (1995)")
+        self.assertEqual(clean_name("..."), "_")
 
 
 if __name__ == "__main__":
