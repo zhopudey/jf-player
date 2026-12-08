@@ -49,6 +49,16 @@ HA storage sensor reports whole GB (`"127GB"`); freshness uses `last_reported`. 
 `push-app/tools/{shot,live,c4}.py` run in a throwaway `python:3.12-slim` + Playwright container on `.40` (setup in the
 file headers; `--with-deps` fails on trixie). flutterdev (`lxc-start -n flutterdev` on `.40`) builds with
 `~/build_push.sh <buildNumber>` (~20 min); stop it afterwards.
+**Multi-version films (2026-12-08):** Jellyfin reports a film with two files as ONE item whose `Path` is only the
+primary file; `clients.py` `_fetch` now indexes every `MediaSources[].path`, so a 1080p tier maps to the same item
+instead of landing in the manifest as `unknown`. Deployed; Dhurandhar (2025) 4K + 1080p is the proven case.
+**Android cannot take `:` in a path — the push blocker (2026-12-08).** The device folder mirrors the library path
+verbatim, so a colon title produces `rk-movies-hindi/Dhurandhar: The Revenge/…`, and neither Android device will create
+it: the push into both devices has sat at 0 % since 2026-12-08 00:00 (`remoteneed` = that `.mp4` 4.17 GB + its `.srt`;
+NAS side fully hashed, `needBytes 0`, no errors). Probed 07:30 with two 7-byte files — `_probe/plain/a.txt` arrived on
+both devices in under a minute, `_probe/colon: test/b.txt` never did. 58 folders under `data/media` contain a colon
+(Avengers: Infinity War, Dune: Part Two, …), so every such title is un-pushable until the app sanitises path components
+for the device side (`:` → ` - `) and keeps the library path only for the Jellyfin `itemId` mapping.
 
 ## The pieces
 | piece | does | built by | lives in |
