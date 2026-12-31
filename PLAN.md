@@ -130,7 +130,8 @@ Do not merge 4,281 commits into the old fork.
 - [ ] **6.7 Spec items not done yet:** quality pill (spec §1) and auto Media3 for HDR (spec §2).
       Upstream has neither. Done = Rohan decides whether they come into the plan.
 
-## 7. Dune-grade playback on the Dune Homatics Box R 4K Plus (opened 2026-11-19)
+## 7. Dune-grade playback on the Dune Homatics Box R 4K Plus (opened 2026-11-19) — SHELVED
+**SHELVED 2026-12-31 (Rohan):** Moonfin on the box (now Android 14) does the job; no Kodi. Items below stay unticked and are not open work. Revisit only if Moonfin playback on the TV falls short.
 **Goal:** on the box (Amlogic S905X4), Jellyfin browsing stays pretty (Moonfin) and playback is the
 Dune app's, which Rohan tested earlier and plays everything (HDR10+, DV, TrueHD/Atmos, DTS:X, 24p).
 **Why not decode in Moonfin:** Android's MediaCodec path cannot match the Dune pipeline. The Dune
@@ -170,7 +171,8 @@ ships and CoreELEC is no longer in play.
 - [ ] **7.8 Decide with Rohan** what the default Play action is on the box (Dune vs in-app) and whether
       subtitles/audio-track choice carry across. Done = recorded here.
 
-## 8. CoreELEC trial on the Box R 4K Plus (opened 2026-11-20)
+## 8. CoreELEC trial on the Box R 4K Plus (opened 2026-11-20) — SHELVED
+**SHELVED 2026-12-31 (Rohan):** Moonfin on the box (now Android 14) does the job; no Kodi. Items below stay unticked and are not open work. Revisit only if Moonfin playback on the TV falls short.
 **Goal:** find out whether CoreELEC + Jellyfin for Kodi gives Dune-grade playback on this box: DV, HDR10+, TrueHD/Atmos,
 DTS-HD/DTS:X passthrough, 24p, with Jellyfin watched sync. FEL is not required (Rohan, 2026-11-19).
 **Why it is safe:** it boots from a USB stick and leaves the Android install (and the Dune app) on internal storage.
@@ -310,7 +312,8 @@ floor for Dolby Vision. 22.0 "Piers" is NO-branch prerelease only, so not used.
 **Risks noted:** the bootloader is locked and verified, so no eMMC install, USB boot only. Android 14 firmware would change
 the picture (do not update). A CoreELEC-then-Android round trip can leave the LED glitching (guide).
 
-## 9. Favourite scenes page in Kodi (opened 2026-11-20)
+## 9. Favourite scenes page in Kodi (opened 2026-11-20) — SHELVED
+**SHELVED 2026-12-31 (Rohan):** Moonfin on the box (now Android 14) does the job; no Kodi. Items below stay unticked and are not open work. Revisit only if Moonfin playback on the TV falls short.
 **Goal:** a "Favourite scenes" entry on the Kodi home screen. Cards with thumbnail, title, short description. Press one and the
 scene plays from its start time and **stops at its end time** (YouTube-style: it ends, it does not roll on into the film) and
 returns to the page. Rohan never hand-hunts timestamps. Jellyfin play state does not matter (Rohan, 2026-11-20).
