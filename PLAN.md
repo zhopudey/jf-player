@@ -356,3 +356,16 @@ Android first. Do not disturb the swipe-seek / quality-pill work (`SPEC_swipe_se
 
 ## 11. Push titles to phone/tab — own plan: `PUSH_PLAN.md` (opened 2026-12-05)
 Cinephage button + standalone push app (`push.rohanfk.in`) + Syncthing + Moonfin adopting pushed files. Replaces section 4.
+
+## 12. TV ideas for Moonfin on the Homatics box (opened 2026-12-31; ideas only, nothing approved to build)
+Box runs Android 14 with Moonfin. Rohan first said "a separate fork"; suggested a TV build from this repo instead (not yet answered).
+- [ ] **12.1 Dead-simple profile switcher.** A user menu dialog exists; its click count is unchecked.
+- [ ] **12.2 Move things around on the home screen.** Row reorder/toggle already exists (Home Sections); ask whether he means the layout itself.
+- [ ] **12.3 Scenes page (viewing, not marking).** Pick a card: play from start, stop at end, exit to the page, **never report playback**
+      (watch status untouched). Start position exists; stop-at-end is new. Precision unproven on the box, especially transcoded.
+      Scene list presumably from MODAK (`~/repos/modak`), unchecked.
+- Screensaver logo: no build needed (Settings → Screensaver → Additional Component → None).
+- 32-bit: the release APK has no armeabi-v7a Flutter engine. He installed *a* Moonfin on the box; which build is unchecked.
+
+**Open, separate from TV:** Mark scene (§10) is in releases up to `v3.1.0-30000171` only; `30000172` onward dropped it (branch
+`scene-marks`). Rohan has been told; he has not asked for it back.
